@@ -1,10 +1,10 @@
 #!/usr/bin/env python
 # -*- coding:utf-8 -*-
 from multiprocessing import Process
-from modules.ad_gfw.main import AdGfwManager
-from modules.alexa.main import AlexaManager
-from modules.icp.main import ICPManager
-from modules.govcn.main import WebsiteManager
+from modules.whitelist.ad_gfw.main import AdGfwManager
+from modules.whitelist.alexa.main import AlexaManager
+from modules.whitelist.icp.main import ICPManager
+from modules.whitelist.govcn.main import WebsiteManager
 
 
 def main():

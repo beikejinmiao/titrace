@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding:utf-8 -*-
-from modules.alexa.base import crawl
+from modules.whitelist.alexa.base import crawl
 
 # https://s3-us-west-1.amazonaws.com/umbrella-static/index.html
 __url__ = 'http://s3-us-west-1.amazonaws.com/umbrella-static/top-1m.csv.zip'

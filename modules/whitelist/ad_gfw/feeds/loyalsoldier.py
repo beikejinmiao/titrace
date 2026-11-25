@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding:utf-8 -*-
 from libs.regex import find_domains
-from modules.ad_gfw.base import crawl
+from modules.whitelist.ad_gfw.base import crawl
 
 
 __url__ = [

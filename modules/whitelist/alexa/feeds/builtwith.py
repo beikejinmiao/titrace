@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding:utf-8 -*-
-from modules.alexa.base import crawl
+from modules.whitelist.alexa.base import crawl
 
 # https://builtwith.com/top-1m
 __url__ = 'https://builtwith.com/dl/builtwith-top1m.zip'

@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding:utf-8 -*-
-from modules.alexa.base import crawl
+from modules.whitelist.alexa.base import crawl
 
 # https://statvoo.com/top/ranked
 __url__ = 'https://statvoo.com/dl/top-1million-sites.csv.zip'

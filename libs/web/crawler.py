@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 # -*- coding:utf-8 -*-
 import re
+import urllib3
 import requests
 import copy
 import traceback
@@ -15,9 +16,9 @@ from libs.web.url import urlfile, absurl
 from libs.web.page import RespInfo
 from libs.web.pywget import auto_decode
 from libs.logger import logger
-from requests.packages.urllib3.exceptions import InsecureRequestWarning
+from urllib3.exceptions import InsecureRequestWarning
 
-requests.packages.urllib3.disable_warnings(InsecureRequestWarning)
+urllib3.disable_warnings(InsecureRequestWarning)
 # http://www.bjamu.cn/mailto:hr@hofu.co
 MAIL_URL_REGEX = re.compile(r'/mailto:.+?@\w+\.\w+', re.I)
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding:utf-8 -*-
-from modules.alexa.base import crawl
+from modules.whitelist.alexa.base import crawl
 
 __url__ = 'http://s3.amazonaws.com/alexa-static/top-1m.csv.zip'
 __info__ = 'alexa'

@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding:utf-8 -*-
-from modules.alexa.base import crawl
+from modules.whitelist.alexa.base import crawl
 
 # https://www.domcop.com/top-10-million-domains
 __url__ = 'https://www.domcop.com/files/top/top10milliondomains.csv.zip'

@@ -2,7 +2,7 @@
 # -*- coding:utf-8 -*-
 import re
 from libs.regex import find_domains
-from modules.ad_gfw.base import crawl
+from modules.whitelist.ad_gfw.base import crawl
 
 
 # https://adguard.com/en/welcome.html

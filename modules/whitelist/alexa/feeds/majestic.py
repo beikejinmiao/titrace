@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding:utf-8 -*-
-from modules.alexa.base import crawl
+from modules.whitelist.alexa.base import crawl
 
 # https://majestic.com/reports/majestic-million
 __url__ = 'http://downloads.majestic.com/majestic_million.csv'

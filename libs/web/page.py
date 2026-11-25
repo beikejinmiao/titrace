@@ -3,6 +3,7 @@
 import re
 import traceback
 import socket
+import urllib3
 import requests
 from urllib.parse import urlparse
 from http.client import responses
@@ -12,9 +13,9 @@ from libs.web.url import urlfile, normal_url, absurl
 from libs.web.pywget import auto_decode
 from libs.logger import logger
 from requests.exceptions import ConnectionError, ReadTimeout, ProxyError
-from requests.packages.urllib3.exceptions import InsecureRequestWarning, ReadTimeoutError, MaxRetryError
+from urllib3.exceptions import InsecureRequestWarning, ReadTimeoutError, MaxRetryError
 
-requests.packages.urllib3.disable_warnings(InsecureRequestWarning)
+urllib3.disable_warnings(InsecureRequestWarning)
 
 
 class RespInfo(object):

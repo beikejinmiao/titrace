@@ -4,7 +4,7 @@ from libs.regex import find_domains
 from utils.filedir import reader_g
 from libs.web.downloader import download
 
-
+# 黑名单占比较高，暂时禁止
 __url__ = [
     'https://codeload.github.com/blackmatrix7/ios_rule_script/zip/refs/heads/master',
     'https://codeload.github.com/LM-Firefly/Rules/zip/refs/heads/master',

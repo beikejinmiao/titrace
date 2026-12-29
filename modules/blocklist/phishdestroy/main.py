@@ -27,4 +27,4 @@ class PhishDestroyManager(BlockManager):
                     raise ValueError(f'PhishDestroy 返回了非预期内容: {ioc[:80]!r}')
                 if ioc not in seen:
                     seen.add(ioc)
-                    yield ioc, 'phish', ''
+                    yield ioc, 'phish', 'phishdestroy'

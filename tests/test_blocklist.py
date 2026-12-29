@@ -99,9 +99,9 @@ class BlocklistTests(unittest.TestCase):
             reader = csv.reader(f)
             self.assertEqual(next(reader), ['ioc', 'category', 'organization'])
             self.assertCountEqual(list(reader), [
-                ['example.org', 'android|apt|generic|phish', 'apt30|barium|besyria'],
+                ['example.org', 'android|apt|generic|phish', 'apt30|barium|besyria|phishdestroy'],
                 ['sub.example.org', 'apt', 'barium'],
-                ['phish.example.org', 'phish', ''],
+                ['phish.example.org', 'phish', 'phishdestroy'],
             ])
 
     def test_failed_or_partial_download_keeps_previous_result(self):

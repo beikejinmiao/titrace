@@ -12,7 +12,7 @@ import tldextract
 
 from conf.paths import STAMPARM_TRAILS_SOURCE_DIR
 from libs.logger import logger
-from modules.blocklist.core import BlockManager, iter_iocs, merge_tags
+from modules.blocklist.core import BlockManager, iter_iocs
 
 
 # 仅使用依赖自带的公共后缀表，处理本地名单时不发起网络请求。
@@ -67,21 +67,13 @@ def parse_filename(filename):
 
 
 def iter_records(filenames, read_text):
-    # 同一文件内的大量域名可共享标签元组，仅遇到多个归属时合并。
-    domains = {}
+    logger.info('Stamparm 共 %d 个文件', len(filenames))
     for filename in sorted(filenames):
-        tags = parse_filename(filename)
+        category, organization = parse_filename(filename)
         for ioc in iter_iocs(read_text(filename).splitlines()):
             domain = normalize_domain(ioc)
-            if not domain:
-                continue
-            previous = domains.setdefault(domain, tags)
-            if previous != tags:
-                domains[domain] = (merge_tags(previous[0], tags[0]),
-                                   merge_tags(previous[1], tags[1]))
-    logger.info('Stamparm 共 %d 个文件，%d 个唯一域名', len(filenames), len(domains))
-    for domain, (categories, organizations) in domains.items():
-        yield domain, categories, organizations
+            if domain:
+                yield domain, category, organization
 
 
 class StamparmManager(BlockManager):

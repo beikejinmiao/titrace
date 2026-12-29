@@ -1,10 +1,11 @@
 #!/usr/bin/env python
 # -*- coding:utf-8 -*-
-import csv
 import re
 from datetime import datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+
+import pandas as pd
 
 from conf.paths import BLOCK_DOWNHOME, BLOCK_RESOURCE_HOME
 from libs.logger import logger
@@ -23,35 +24,52 @@ def iter_iocs(lines):
         yield INLINE_COMMENT.split(line, maxsplit=1)[0]
 
 
-def merge_tags(left, right):
-    """合并同一列内的非空标签，保持输出顺序稳定。"""
-    if left == right or not right:
-        return left
-    if not left:
-        return right
-    return '|'.join(sorted(set(left.split('|')) | set(right.split('|'))))
+def merge_tags(values):
+    """分表可能已包含多个标签，合并前先拆分再取并集。"""
+    tags = {tag for value in values for tag in value.split(',') if tag}
+    return ','.join(sorted(tags))
 
 
-def save_csv(path, rows):
+def merge_domains(frame):
+    """分表和总表共用同一套规则，只对重复域名聚合标签。"""
+    repeated = frame.duplicated('ioc', keep=False)
+    if not repeated.any():
+        return frame
+    columns = ['category', 'organization']
+    groups = frame.loc[repeated].groupby('ioc', sort=False)
+    frame.loc[repeated, columns] = groups[columns].transform(merge_tags)
+    return frame.drop_duplicates('ioc', ignore_index=True)
+
+
+def save_csv(path, frame):
     """整批成功后再替换同日文件，避免下载或解析失败留下半份名单。"""
+    if frame.empty:
+        raise ValueError(f'没有可写入的 IoC: {path}')
+    frame = merge_domains(frame)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = NamedTemporaryFile(mode='w', encoding='utf-8', newline='', dir=path.parent,
                              prefix=path.name + '.', suffix='.tmp', delete=False)
     try:
         with tmp:
-            writer = csv.writer(tmp)
-            writer.writerow(FIELDS)
-            count = 0
-            for count, row in enumerate(rows, start=1):
-                writer.writerow(row)
-            if not count:
-                raise ValueError(f'没有可写入的 IoC: {path}')
+            frame.to_csv(tmp, index=False)
         Path(tmp.name).replace(path)
     finally:
         Path(tmp.name).unlink(missing_ok=True)
-    logger.info('保存 %d 条黑名单记录到 %s', count, path)
+    logger.info('保存 %d 条黑名单记录到 %s', len(frame), path)
     return path
+
+
+def merge_sources(paths, date):
+    """按字符串读取，避免空组织和数字家族名被 pandas 自动转换。"""
+    frames = []
+    for source in paths:
+        frame = pd.read_csv(source, dtype=str, keep_default_na=False)
+        if tuple(frame.columns) != FIELDS or frame.empty:
+            raise ValueError(f'黑名单分表为空或字段不匹配: {source}')
+        frames.append(frame)
+    path = Path(BLOCK_RESOURCE_HOME) / f'blocklist.{date}.csv'
+    return save_csv(path, pd.concat(frames, ignore_index=True))
 
 
 class BlockManager:
@@ -67,4 +85,5 @@ class BlockManager:
 
     def start(self):
         path = self.resource_home / f'{self.module}.{self.date}.csv'
-        return save_csv(path, self.run())
+        frame = pd.DataFrame.from_records(self.run(), columns=FIELDS)
+        return save_csv(path, frame)

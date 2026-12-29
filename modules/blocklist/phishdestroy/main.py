@@ -19,12 +19,9 @@ class PhishDestroyManager(BlockManager):
         return info.filepath
 
     def run(self):
-        seen = set()
         with open(self.fetch(), encoding='utf-8-sig') as source:
             for ioc in iter_iocs(source):
                 ioc = ioc.lower().removesuffix('.')
                 if '.' not in ioc or any(c.isspace() or c in '<>' for c in ioc):
                     raise ValueError(f'PhishDestroy 返回了非预期内容: {ioc[:80]!r}')
-                if ioc not in seen:
-                    seen.add(ioc)
-                    yield ioc, 'phish', 'phishdestroy'
+                yield ioc, 'phish', 'phishdestroy'

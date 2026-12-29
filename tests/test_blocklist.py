@@ -1,6 +1,5 @@
 #!/usr/bin/env python
 # -*- coding:utf-8 -*-
-import csv
 import shutil
 import subprocess
 import unittest
@@ -8,10 +7,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+import pandas as pd
+
 from libs.web.pywget import RespFileInfo
-from modules.blocklist.main import run_blocklist
+from modules.blocklist.core import merge_sources, merge_tags
 from modules.blocklist.phishdestroy.main import PhishDestroyManager
 from modules.blocklist.stamparm.main import StamparmManager, normalize_domain, parse_filename
+from modules.blocklist.main import run_blocklist
 
 
 class BlocklistTests(unittest.TestCase):
@@ -25,9 +27,22 @@ class BlocklistTests(unittest.TestCase):
         self.phish = self.root / 'list.txt'
         self.phish.write_text('# comment\nexample.org\nexample.org\n', encoding='utf-8-sig')
         self.date = '20260101'
-        for name in ('modules.blocklist.core.BLOCK_RESOURCE_HOME',
-                     'modules.blocklist.main.BLOCK_RESOURCE_HOME'):
-            self.enterContext(patch(name, self.root))
+        self.enterContext(patch('modules.blocklist.core.BLOCK_RESOURCE_HOME', self.root))
+
+    def test_merge_tags(self):
+        self.assertEqual(merge_tags(['apt,android', 'apt,phish', '']), 'android,apt,phish')
+        self.assertEqual(merge_tags(['', '']), '')
+
+    def test_invalid_source_does_not_replace_merged_csv(self):
+        output = self.root / 'blocklist.20260101.csv'
+        output.write_bytes(b'previous')
+        source = self.root / 'source.csv'
+        for frame in (pd.DataFrame({'ioc': ['example.org']}),
+                      pd.DataFrame(columns=['ioc', 'category', 'organization'])):
+            frame.to_csv(source, index=False)
+            with self.assertRaises(ValueError):
+                merge_sources([source], self.date)
+            self.assertEqual(output.read_bytes(), b'previous')
 
     def test_filename(self):
         cases = {
@@ -81,7 +96,8 @@ class BlocklistTests(unittest.TestCase):
             'Example.ORG.\nhttps://other.example.org/A,b#frag\n', encoding='utf-8')
         (self.trails / 'android_besyria.txt').write_text('example.org\n', encoding='utf-8')
         (self.trails / 'apt_barium.txt').write_text('example.org\nsub.example.org\n', encoding='utf-8')
-        (self.trails / 'generic.txt').write_text('example.org\n', encoding='utf-8')
+        (self.trails / 'generic.txt').write_text('example.org\nunknown.example.org\n', encoding='utf-8')
+        (self.trails / '001.txt').write_text('number.example.org\n', encoding='utf-8')
         self.phish.write_text('Example.org\nexample.org.\nphish.example.org\n', encoding='utf-8')
         (self.trails / 'ignore.md').write_text('unused', encoding='utf-8')
         response = RespFileInfo(filepath=self.phish, success=True)
@@ -89,20 +105,33 @@ class BlocklistTests(unittest.TestCase):
             output = run_blocklist(self.date)
         download.assert_called_once()
         self.assertEqual(output, self.root / 'blocklist.20260101.csv')
-        with (self.root / 'stamparm/stamparm.20260101.csv').open(encoding='utf-8', newline='') as f:
-            self.assertCountEqual(list(csv.reader(f)), [
-                ['ioc', 'category', 'organization'],
-                ['example.org', 'android|apt|generic', 'apt30|barium|besyria'],
-                ['sub.example.org', 'apt', 'barium'],
-            ])
-        with output.open(encoding='utf-8', newline='') as f:
-            reader = csv.reader(f)
-            self.assertEqual(next(reader), ['ioc', 'category', 'organization'])
-            self.assertCountEqual(list(reader), [
-                ['example.org', 'android|apt|generic|phish', 'apt30|barium|besyria|phishdestroy'],
-                ['sub.example.org', 'apt', 'barium'],
-                ['phish.example.org', 'phish', 'phishdestroy'],
-            ])
+
+        def rows(path):
+            frame = pd.read_csv(path, dtype=str, keep_default_na=False)
+            self.assertEqual(frame.columns.tolist(), ['ioc', 'category', 'organization'])
+            self.assertTrue(frame['ioc'].is_unique)
+            return frame.values.tolist()
+
+        self.assertCountEqual(rows(self.root / 'phishdestroy/phishdestroy.20260101.csv'), [
+            ['example.org', 'phish', 'phishdestroy'],
+            ['phish.example.org', 'phish', 'phishdestroy'],
+        ])
+        stamparm_only = [
+            ['sub.example.org', 'apt', 'barium'],
+            ['unknown.example.org', 'generic', ''],
+            ['number.example.org', 'malware', '001'],
+        ]
+        self.assertCountEqual(rows(self.root / 'stamparm/stamparm.20260101.csv'), [
+            ['example.org', 'android,apt,generic', 'apt30,barium,besyria'],
+            *stamparm_only,
+        ])
+        self.assertCountEqual(rows(output), [
+            ['example.org', 'android,apt,generic,phish', 'apt30,barium,besyria,phishdestroy'],
+            ['phish.example.org', 'phish', 'phishdestroy'],
+            *stamparm_only,
+        ])
+        self.assertIn('example.org,"android,apt,generic,phish","apt30,barium,besyria,phishdestroy"',
+                      output.read_text(encoding='utf-8'))
 
     def test_failed_or_partial_download_keeps_previous_result(self):
         manager = PhishDestroyManager(date=self.date)

@@ -1,7 +1,22 @@
 #!/usr/bin/env python
 # -*- coding:utf-8 -*-
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from multiprocessing import Process
+
+
+def run_blocklist(date=None):
+    """各来源独立保存分表，全部成功后才更新合并文件。"""
+    from modules.blocklist.core import merge_sources
+    from modules.blocklist.phishdestroy.main import PhishDestroyManager
+    from modules.blocklist.stamparm.main import StamparmManager
+
+    date = date or datetime.now().strftime('%Y%m%d')
+    sources = (PhishDestroyManager(date), StamparmManager(date))
+    with ThreadPoolExecutor(max_workers=len(sources)) as executor:
+        tasks = [executor.submit(source.start) for source in sources]
+    return merge_sources([task.result() for task in tasks], date)
 
 
 def main(argv=None):
@@ -12,7 +27,6 @@ def main(argv=None):
 
     processes = []
     if service in ('blocklist', 'all'):
-        from modules.blocklist.main import run_blocklist
         processes.append(Process(target=run_blocklist, name='blocklist'))
     if service in ('whitelist', 'all'):
         from modules.whitelist.ad_gfw.main import AdGfwManager

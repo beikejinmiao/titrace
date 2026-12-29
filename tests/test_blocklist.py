@@ -13,7 +13,7 @@ from libs.web.pywget import RespFileInfo
 from modules.blocklist.core import merge_sources, merge_tags
 from modules.blocklist.phishdestroy.main import PhishDestroyManager
 from modules.blocklist.stamparm.main import StamparmManager, normalize_domain, parse_filename
-from modules.blocklist.main import run_blocklist
+from titrace import run_blocklist
 
 
 class BlocklistTests(unittest.TestCase):

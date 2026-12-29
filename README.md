@@ -25,13 +25,13 @@
 | PhishDestroy | `resources/blocklist/phishdestroy/phishdestroy.YYYYMMDD.csv` |
 | Stamparm | `resources/blocklist/stamparm/stamparm.YYYYMMDD.csv` |
 
-PhishDestroy 下载 [list.txt](https://raw.githubusercontent.com/phishdestroy/destroylist/main/list.txt)，类别为 `phish`，组织留空。Stamparm 只读取 [本地路径](conf/paths.py) 指定的 `../trails/malware/`。Git 仓库使用本地 `HEAD` 快照，不包含未提交的改动，普通目录直接读取 `.txt`。
+PhishDestroy 下载 [list.txt](https://raw.githubusercontent.com/phishdestroy/destroylist/main/list.txt)，类别为 `phish`，组织为 `phishdestroy`。Stamparm 只读取 [本地路径](conf/paths.py) 指定的 `../trails/malware/`。Git 仓库使用本地 `HEAD` 快照，不包含未提交的改动，普通目录直接读取 `.txt`。
 
-Stamparm 只保留经过格式和公共后缀校验的完整域名，保留子域层级，跳过 URL、IP、端口、通配符等其他指标。分表和合并表均按域名去重。类别与组织各自去重排序，多值以 `|` 分隔。例如，同一域名出现在 `android_besyria.txt`、`apt_30.txt` 和 PhishDestroy 时，合并表中只写一行。
+Stamparm 只保留经过格式和公共后缀校验的完整域名，保留子域层级，跳过 URL、IP、端口、通配符等其他指标。分表和合并表均按域名去重。类别与组织各自去重排序，多值以英文逗号分隔，pandas 写入时自动为含逗号的字段添加双引号。例如，同一域名出现在 `android_besyria.txt`、`apt_30.txt` 和 PhishDestroy 时，合并表中只写一行。
 
 ```csv
 ioc,category,organization
-example.org,android|apt|phish,apt30|besyria
+example.org,"android,apt,phish","apt30,besyria,phishdestroy"
 ```
 
 ## 域名白(灰)名单

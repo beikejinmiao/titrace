@@ -11,7 +11,7 @@
 | [icp](modules/whitelist/icp/main.py) | NodeSeek 文本列表，跳过 `#` 注释 | 单源。覆盖 `fetch()`，逐行产出 |
 | [tihub](modules/whitelist/tihub/main.py) | PhishDestroy 的 `allowlist.json` | 单源。覆盖 `fetch()`，读取 JSON 数组 |
 | [govcn](modules/whitelist/govcn/main.py) | 从种子网站递归提取链接和标题 | 独立流程。继承 `AbstractManager`，使用线程、队列和定时保存，需预备布隆过滤器 |
-| [blocklist](modules/blocklist/main.py) | PhishDestroy 的 `list.txt`、本地 Stamparm trails | 两个来源并发生成分表，再汇总成一份 CSV |
+| [blocklist](modules/blocklist/core.py) | PhishDestroy 的 `list.txt`、本地 Stamparm trails | 两个来源并发生成分表，再汇总成一份 CSV |
 
 同一上游可以同时提供两类名单。PhishDestroy 的允许列表归 `whitelist/tihub`，拦截列表归 `blocklist/phishdestroy`。规则中出现某个主机名本身不足以判定它可信。
 
@@ -46,14 +46,18 @@ start(refresh=True)
 
 ## 黑名单采集与分类
 
-子类继承 [BlockManager](modules/blocklist/core.py)，实现 `run()`，逐条返回 `(ioc, category, organization)`。公共的 `start()` 负责写入 UTF-8 CSV，先写临时文件，成功且非空才替换目标文件。运行命令和路径见 [README](README.md)。
+运行命令和路径见 [README](README.md)。黑名单的调度、来源解析和 CSV 处理分工如下。
+
+- [titrace.py](titrace.py) 的 `run_blocklist()` 并发启动各来源，全部成功后调用 `merge_sources()` 更新总表。新增来源时在这里注册。
+- `modules/blocklist/<来源>/main.py` 中的子类继承 [BlockManager](modules/blocklist/core.py)，实现 `run()`，逐条产出 `(ioc, category, organization)`。来源只负责采集和解析，允许同一个域名多次出现。
+- [core.py](modules/blocklist/core.py) 使用 pandas 汇总标签、读写分表和总表。先写临时文件，成功且非空才替换目标文件。回读使用 `pd.read_csv(path, dtype=str, keep_default_na=False)`，保留空字符串及带前导零的组织名。
 
 两个来源均跳过空行、以 `#` 开头的注释和空白后的行尾注释。域名统一小写并去掉末尾的根标签点。每个分表和合并表内，一个域名仅占一行。
 
 - Stamparm 只接收整条为域名的 IoC。国际化域名通过 IDNA 转成 ASCII，检查每段长度为 1 至 63、总长不超过 253、字符和连字符位置合法，再使用 `tldextract` 自带的离线公共后缀表确认存在可注册域名。无需联网解析 DNS。保留完整子域，不从 URL、端口地址或通配符中截取域名。
-- `category` 和 `organization` 分别取所有命中文件的非空标签并集，按字典序用 `|` 拼接。两列独立排序，标签的位置不对应。PhishDestroy 与 Stamparm 重合时，合并表额外保留 `phish` 类别，组织列沿用 Stamparm 的标签。
+- `category` 和 `organization` 分别取所有命中文件的非空标签并集，按字典序用英文逗号拼接。两列独立排序，标签的位置不对应。PhishDestroy 与 Stamparm 重合时，合并表额外保留 `phish` 类别和 `phishdestroy` 组织。使用 pandas 读取 CSV 后再拆分字段内的标签。
 
-[PhishDestroy](modules/blocklist/phishdestroy/main.py) 从 `list.txt` 获取主机名，统一输出 `phish` 和空组织。[Stamparm](modules/blocklist/stamparm/main.py) 只处理 `STAMPARM_TRAILS_SOURCE_DIR` 下的 `.txt`。若其父目录为 Git 仓库，使用本地 `git archive` 读取已提交的 `HEAD:malware`，不拉取远端、不修改工作区。普通目录读取磁盘文件。
+[PhishDestroy](modules/blocklist/phishdestroy/main.py) 从 `list.txt` 获取主机名，统一输出 `phish` 和 `phishdestroy`。[Stamparm](modules/blocklist/stamparm/main.py) 只处理 `STAMPARM_TRAILS_SOURCE_DIR` 下的 `.txt`。若其父目录为 Git 仓库，使用本地 `git archive` 读取已提交的 `HEAD:malware`，不拉取远端、不修改工作区。普通目录读取磁盘文件。
 
 Stamparm 的 `organization` 取自文件名中的组织或家族标识，不代表已独立验证的攻击者身份。
 

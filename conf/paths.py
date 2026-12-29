@@ -27,4 +27,4 @@ ALEXA_BLOOM_FILTER_PATH = os.path.join(PRIVATE_RESOURCE_HOME, 'top-alexa-sites.b
 
 # stamparm trails - https://github.com/stamparm/trails/
 # 请提前clone到当前项目的父目录中
-STAMPARM_TRAILS_SOURCE_DIR = os.path.abspath(os.path.join(MAIN_HOME, os.pardir), "trails", "malware")
+STAMPARM_TRAILS_SOURCE_DIR = os.path.abspath(os.path.join(MAIN_HOME, os.pardir, "trails", "malware"))

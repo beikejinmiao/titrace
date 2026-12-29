@@ -1,0 +1,152 @@
+#!/usr/bin/env python
+# -*- coding:utf-8 -*-
+import csv
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from libs.web.pywget import RespFileInfo
+from modules.blocklist.main import run_blocklist
+from modules.blocklist.phishdestroy.main import PhishDestroyManager
+from modules.blocklist.stamparm.main import StamparmManager, normalize_domain, parse_filename
+
+
+class BlocklistTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.trails = self.root / 'malware'
+        self.trails.mkdir()
+        self.enterContext(patch('modules.blocklist.stamparm.main.STAMPARM_TRAILS_SOURCE_DIR', self.trails))
+        self.phish = self.root / 'list.txt'
+        self.phish.write_text('# comment\nexample.org\nexample.org\n', encoding='utf-8-sig')
+        self.date = '20260101'
+        for name in ('modules.blocklist.core.BLOCK_RESOURCE_HOME',
+                     'modules.blocklist.main.BLOCK_RESOURCE_HOME'):
+            self.enterContext(patch(name, self.root))
+
+    def test_filename(self):
+        cases = {
+            'android_besyria.txt': ('android', 'besyria'),
+            'apt_30.txt': ('apt', 'apt30'),
+            'apt_barium.txt': ('apt', 'barium'),
+            'apt_1877team.txt': ('apt', '1877team'),
+            'generic_nemesiis.txt': ('generic', 'nemesiis'),
+            'generic.txt': ('generic', ''),
+            'generic_ransomware.txt': ('generic', 'ransomware'),
+            'elf_openssh_backdoorkit.txt': ('elf', 'openssh_backdoorkit'),
+            'hacking_team.txt': ('malware', 'hacking_team'),
+            'anubis_ransomware.txt': ('ransomware', 'anubis'),
+            'orca_rasnomware.txt': ('ransomware', 'orca'),
+            'mykings_miner.txt': ('miner', 'mykings'),
+            'interlock-2.txt': ('malware', 'interlock'),
+            'apt_gamaredon-1.txt': ('apt', 'gamaredon'),
+        }
+        for filename, expected in cases.items():
+            with self.subTest(filename=filename):
+                self.assertEqual(parse_filename(filename), expected)
+
+    def test_normalize_domain(self):
+        valid = {
+            'A-b.Example.Co.UK.': 'a-b.example.co.uk',
+            '例子.中国': 'xn--fsqu00a.xn--fiqs8s',
+            'xn--fsqu00a.xn--fiqs8s': 'xn--fsqu00a.xn--fiqs8s',
+            '123.example.technology': '123.example.technology',
+            'a' * 63 + '.org': 'a' * 63 + '.org',
+        }
+        for value, expected in valid.items():
+            with self.subTest(value=value):
+                self.assertEqual(normalize_domain(value), expected)
+        invalid = [
+            '', 'localhost', 'com', 'co.uk', 'example.invalid', '.example.org',
+            '192.0.2.1', '192.0.2.1:80', '2001:db8::1', '192.0.2.0/24',
+            'user@example.org', 'example.org:443', 'example.org/path', 'https://example.org',
+            'example.org?x', '*.example.org', r'abc\d+\.example.org', 'x y.example.org',
+            '-a.example.org', 'a-.org', 'a..org', 'example.org..', 'under_score.org',
+            'xn--a.org', 'x' * 64 + '.com', ('x' * 63 + '.') * 4 + 'com',
+        ]
+        for value in invalid:
+            with self.subTest(value=value):
+                self.assertIsNone(normalize_domain(value))
+
+    def test_merged_csv(self):
+        (self.trails / 'apt_30.txt').write_text(
+            ' # Reference: ignored\n\nexample.org   # comment\n192.0.2.1:443\n',
+            encoding='utf-8-sig')
+        (self.trails / 'apt_30-1.txt').write_text(
+            'Example.ORG.\nhttps://other.example.org/A,b#frag\n', encoding='utf-8')
+        (self.trails / 'android_besyria.txt').write_text('example.org\n', encoding='utf-8')
+        (self.trails / 'apt_barium.txt').write_text('example.org\nsub.example.org\n', encoding='utf-8')
+        (self.trails / 'generic.txt').write_text('example.org\n', encoding='utf-8')
+        self.phish.write_text('Example.org\nexample.org.\nphish.example.org\n', encoding='utf-8')
+        (self.trails / 'ignore.md').write_text('unused', encoding='utf-8')
+        response = RespFileInfo(filepath=self.phish, success=True)
+        with patch('modules.blocklist.phishdestroy.main.download', return_value=response) as download:
+            output = run_blocklist(self.date)
+        download.assert_called_once()
+        self.assertEqual(output, self.root / 'blocklist.20260101.csv')
+        with (self.root / 'stamparm/stamparm.20260101.csv').open(encoding='utf-8', newline='') as f:
+            self.assertCountEqual(list(csv.reader(f)), [
+                ['ioc', 'category', 'organization'],
+                ['example.org', 'android|apt|generic', 'apt30|barium|besyria'],
+                ['sub.example.org', 'apt', 'barium'],
+            ])
+        with output.open(encoding='utf-8', newline='') as f:
+            reader = csv.reader(f)
+            self.assertEqual(next(reader), ['ioc', 'category', 'organization'])
+            self.assertCountEqual(list(reader), [
+                ['example.org', 'android|apt|generic|phish', 'apt30|barium|besyria'],
+                ['sub.example.org', 'apt', 'barium'],
+                ['phish.example.org', 'phish', ''],
+            ])
+
+    def test_failed_or_partial_download_keeps_previous_result(self):
+        manager = PhishDestroyManager(date=self.date)
+        with patch.object(manager, 'fetch', return_value=self.phish):
+            path = manager.start()
+        previous = path.read_bytes()
+        partial = RespFileInfo(filepath=self.phish, success=False, desc='timeout')
+        with patch('modules.blocklist.phishdestroy.main.download', return_value=partial):
+            with self.assertRaises(RuntimeError):
+                manager.start()
+        for data in ('', '# only comments', 'example.org\n<html>error</html>'):
+            self.phish.write_text(data, encoding='utf-8')
+            with patch.object(manager, 'fetch', return_value=self.phish):
+                with self.assertRaises(ValueError):
+                    manager.start()
+        self.assertEqual(path.read_bytes(), previous)
+        self.assertFalse(list(path.parent.glob('*.tmp')))
+
+    @unittest.skipUnless(shutil.which('git'), '本地未安装 Git')
+    def test_local_git_snapshot(self):
+        git = ['git', '-C', str(self.root)]
+        subprocess.run(git + ['init', '-q'], check=True)
+        sample = self.trails / 'apt_30.txt'
+        sample.write_text('committed.example.org', encoding='utf-8')
+        subprocess.run(git + ['add', 'malware/apt_30.txt'], check=True)
+        subprocess.run(git + ['-c', 'user.name=Test', '-c', 'user.email=test@example.org',
+                              'commit', '-qm', 'fixture', '--no-gpg-sign'], check=True)
+        sample.write_text('local.example.org', encoding='utf-8')
+        self.assertEqual(list(StamparmManager().run()), [('committed.example.org', 'apt', 'apt30')])
+        self.assertEqual(sample.read_text(encoding='utf-8'), 'local.example.org')
+
+    def test_partial_run_keeps_previous_merged_file(self):
+        output = self.root / 'blocklist.20260101.csv'
+        output.write_bytes(b'previous')
+        with patch.object(PhishDestroyManager, 'fetch', return_value=self.phish):
+            with self.assertRaises(ValueError):
+                run_blocklist(self.date)
+        self.assertTrue((self.root / 'phishdestroy' / 'phishdestroy.20260101.csv').is_file())
+        self.assertEqual(output.read_bytes(), b'previous')
+
+    def test_missing_or_empty_local_directory(self):
+        manager = StamparmManager(date=self.date, source_dir=self.trails)
+        with self.assertRaises(ValueError):
+            manager.start()
+        self.trails.rmdir()
+        with self.assertRaises(FileNotFoundError):
+            manager.start()

@@ -2,12 +2,8 @@
 # -*- coding:utf-8 -*-
 import os
 from modules.whitelist.core import FeedsManager
-from datetime import datetime
-from conf.paths import WHITE_DOWNHOME
 from libs.web.downloader import download
 from utils.filedir import load_json
-
-MOD_WHITE_DOWNHOME = os.path.join(WHITE_DOWNHOME, 'tihub', datetime.now().strftime('%Y%m%d'))
 
 # https://phishdestroy.github.io/destroylist/scripts/
 __url__ = 'https://raw.githubusercontent.com/phishdestroy/destroylist/main/allow/allowlist.json'
@@ -18,9 +14,8 @@ class TihubManager(FeedsManager):
     def __init__(self, date=None):
         super().__init__('tihub', date=date)
 
-    @staticmethod
-    def fetch():
-        resp = download(__url__, outdir=os.path.join(MOD_WHITE_DOWNHOME, __info__))
+    def fetch(self):
+        resp = download(__url__, outdir=os.path.join(self.download_home, __info__))
         domains = list()
         if resp.success and resp.filepath:
             domains = load_json(resp.filepath)
@@ -28,7 +23,7 @@ class TihubManager(FeedsManager):
 
     def run(self):
         for dom in self.fetch():
-            self.add_host(dom)
+            self.add_host(dom, source=__info__)
 
     
 if __name__ == '__main__':

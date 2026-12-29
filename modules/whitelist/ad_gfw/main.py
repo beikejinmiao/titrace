@@ -13,7 +13,7 @@ class AdGfwManager(FeedsManager):
         for feed, result in results.items():
             _hosts_, _failed_urls_ = result
             for host in _hosts_:
-                self.add_host(host)
+                self.add_host(host, source=feed)
             self.failed_urls.update(_failed_urls_)
         #
         self.save('%s.failed_urls.%s.json' % (self.module, self.date), self.failed_urls)

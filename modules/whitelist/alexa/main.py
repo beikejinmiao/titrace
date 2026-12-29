@@ -11,7 +11,7 @@ class AlexaManager(FeedsManager):
         results = self.fetch()
         for feed, result in results.items():
             for host in result:
-                self.add_host(host)
+                self.add_host(host, source=feed)
 
     def check(self, target):
         if isinstance(target, str):

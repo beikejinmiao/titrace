@@ -3,12 +3,14 @@
 import os
 import shutil
 from datetime import datetime
+from pathlib import Path
 import tldextract
 import concurrent.futures
 from libs.construct import importc
 from libs.web.downloader import is_data_file
 from conf.paths import WHITE_DOWNHOME, WHITE_RESOURCE_HOME
 from utils.filedir import traverse, writer, reader_g
+from utils.domain_list import merge_tags
 from libs.logger import logger
 
 
@@ -71,7 +73,12 @@ class FeedsManager(AbstractManager):
         super().__init__(module, date=date)
         #
         self.hosts, self.domains = list(), list()       # 使用list保存添加顺序
-        self._existed_hosts, self._existed_domains = set(), set()
+        self._host_domains = {}
+        self.domain_sources = {}
+
+    @property
+    def source_path(self):
+        return Path(self.resource_home) / f'{self.module}.sources.{self.date}.csv'
 
     @property
     def _feed_fetch_funcs(self):
@@ -93,10 +100,10 @@ class FeedsManager(AbstractManager):
         # https://stackoverflow.com/questions/6893968/how-to-get-the-return-value-from-a-thread-in-python
         with concurrent.futures.ThreadPoolExecutor() as executor:
             futures = list()
-            feeds = list(self._feed_fetch_funcs.keys())
-            for feed in feeds:
+            feeds = self._feed_fetch_funcs
+            for feed, fetch in feeds.items():
                 logger.info('%s %s %s' % ('-' * 30, feed, '-' * 30))
-                futures.append(executor.submit(self._feed_fetch_funcs[feed], os.path.join(self.download_home, feed)))
+                futures.append(executor.submit(fetch, os.path.join(self.download_home, feed)))
             results = dict(zip(feeds, [future.result() for future in futures]))
         return results
 
@@ -104,22 +111,24 @@ class FeedsManager(AbstractManager):
         pass
         # 自定义处理爬取结果
 
-    def add_host(self, host: str):
-        """
-        :param host:
-        :return: 若发现新域名,则返回域名内容
-        """
+    def add_host(self, host: str, source: str = ''):
+        """保留首次出现顺序。重复 host 也要记录新来源，仅首次发现域名时返回它。"""
         host = str(host).strip()
-        if not host or host in self._existed_hosts:
+        if not host:
             return
-        self.hosts.append(host)
-        self._existed_hosts.add(host)
-        domain = self.domextract(host).top_domain_under_public_suffix
-        if not domain or domain in self._existed_domains:
+        if host not in self._host_domains:
+            self.hosts.append(host)
+            self._host_domains[host] = self.domextract(host).top_domain_under_public_suffix
+        domain = self._host_domains[host]
+        if not domain:
             return
-        self.domains.append(domain)
-        self._existed_domains.add(domain)
-        return domain
+        if domain not in self.domain_sources:
+            self.domains.append(domain)
+            self.domain_sources[domain] = source
+            return domain
+        previous = self.domain_sources[domain]
+        if source and source != previous:
+            self.domain_sources[domain] = merge_tags((previous, source))
 
     def traverse(self):
         """
@@ -134,8 +143,11 @@ class FeedsManager(AbstractManager):
 
     def start(self, refresh=True):
         if refresh:
+            from modules.whitelist.summary import save_sources
+
             self._init_env()
             self.run()
+            save_sources(self.source_path, self.module, self.domain_sources)
             self._save_host()
         else:
             for info in self.traverse():

@@ -7,16 +7,16 @@ from conf.paths import WHITE_DOWNHOME
 from libs.web.downloader import download
 from utils.filedir import load_json
 
-MOD_WHITE_DOWNHOME = os.path.join(WHITE_DOWNHOME, 'phishdestroy', datetime.now().strftime('%Y%m%d'))
+MOD_WHITE_DOWNHOME = os.path.join(WHITE_DOWNHOME, 'tihub', datetime.now().strftime('%Y%m%d'))
 
 # https://phishdestroy.github.io/destroylist/scripts/
 __url__ = 'https://raw.githubusercontent.com/phishdestroy/destroylist/main/allow/allowlist.json'
 __info__ = 'phishdestroy'
 
 
-class PhishdestroyManager(FeedsManager):
+class TihubManager(FeedsManager):
     def __init__(self, date=None):
-        super().__init__(__info__, date=date)
+        super().__init__('tihub', date=date)
 
     @staticmethod
     def fetch():
@@ -32,5 +32,5 @@ class PhishdestroyManager(FeedsManager):
 
     
 if __name__ == '__main__':
-    man = PhishdestroyManager()
+    man = TihubManager()
     man.start()

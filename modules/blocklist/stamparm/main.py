@@ -7,32 +7,22 @@ import subprocess
 import tarfile
 from pathlib import Path
 
-import idna
 import tldextract
 
 from conf.paths import STAMPARM_TRAILS_SOURCE_DIR
 from libs.logger import logger
 from modules.blocklist.core import BlockManager, iter_iocs
+from utils.domain_list import canonical_host
 
 
 # 仅使用依赖自带的公共后缀表，处理本地名单时不发起网络请求。
 EXTRACT = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
-LABEL = r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
-DOMAIN = re.compile(rf'{LABEL}(?:\.{LABEL})+')
 
 
 def normalize_domain(ioc):
     """只接受完整域名，保留所有子域层级，不从其他类型的 IoC 中截取。"""
-    host = ioc.lower()
-    if not host.isascii() or 'xn--' in host:
-        try:
-            host = idna.encode(host, uts46=True, std3_rules=True).decode('ascii')
-        except idna.IDNAError:
-            return None
-    host = host.removesuffix('.')
-    if len(host) > 253 or not DOMAIN.fullmatch(host):
-        return None
-    if not EXTRACT(host).top_domain_under_public_suffix:
+    host = canonical_host(ioc)
+    if not host or not EXTRACT(host).top_domain_under_public_suffix:
         return None
     return host
 

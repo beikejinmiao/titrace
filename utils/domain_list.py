@@ -1,7 +1,28 @@
 #!/usr/bin/env python
 # -*- coding:utf-8 -*-
+import re
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+
+import idna
+
+
+LABEL = r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
+DOMAIN = re.compile(rf'{LABEL}(?:\.{LABEL})+')
+
+
+def canonical_host(value):
+    """统一 DNS 主机名的大小写和 IDNA 编码，保留输入的子域层级。"""
+    host = value.lower()
+    if not host.isascii() or 'xn--' in host:
+        try:
+            host = idna.encode(host, uts46=True, std3_rules=True).decode('ascii')
+        except idna.IDNAError:
+            return None
+    host = host.removesuffix('.')
+    if len(host) > 253 or not DOMAIN.fullmatch(host):
+        return None
+    return host
 
 
 def merge_tags(values):
@@ -16,8 +37,10 @@ def merge_domains(frame):
     if not repeated.any():
         return frame
     columns = [name for name in frame.columns if name != 'ioc']
-    groups = frame.loc[repeated].groupby('ioc', sort=False)
-    frame.loc[repeated, columns] = groups[columns].transform(merge_tags)
+    # 只为重复域名算一次标签并集，避免 transform 为每个小组构造整份结果。
+    groups = frame.loc[repeated].groupby('ioc', sort=False)[columns].agg(merge_tags)
+    for column in columns:
+        frame.loc[repeated, column] = frame.loc[repeated, 'ioc'].map(groups[column])
     return frame.drop_duplicates('ioc', ignore_index=True)
 
 

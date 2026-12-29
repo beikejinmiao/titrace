@@ -10,10 +10,11 @@ from unittest.mock import patch
 import pandas as pd
 
 from libs.web.pywget import RespFileInfo
-from modules.blocklist.core import merge_sources, merge_tags
+from modules.blocklist.core import merge_sources
 from modules.blocklist.phishdestroy.main import PhishDestroyManager
 from modules.blocklist.stamparm.main import StamparmManager, normalize_domain, parse_filename
 from titrace import run_blocklist
+from utils.domain_list import merge_tags
 
 
 class BlocklistTests(unittest.TestCase):

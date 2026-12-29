@@ -3,12 +3,12 @@
 import re
 from datetime import datetime
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 
 import pandas as pd
 
 from conf.paths import BLOCK_DOWNHOME, BLOCK_RESOURCE_HOME
 from libs.logger import logger
+from utils.domain_list import merge_domains, write_csv
 
 
 FIELDS = ('ioc', 'category', 'organization')
@@ -24,38 +24,12 @@ def iter_iocs(lines):
         yield INLINE_COMMENT.split(line, maxsplit=1)[0]
 
 
-def merge_tags(values):
-    """分表可能已包含多个标签，合并前先拆分再取并集。"""
-    tags = {tag for value in values for tag in value.split(',') if tag}
-    return ','.join(sorted(tags))
-
-
-def merge_domains(frame):
-    """分表和总表共用同一套规则，只对重复域名聚合标签。"""
-    repeated = frame.duplicated('ioc', keep=False)
-    if not repeated.any():
-        return frame
-    columns = ['category', 'organization']
-    groups = frame.loc[repeated].groupby('ioc', sort=False)
-    frame.loc[repeated, columns] = groups[columns].transform(merge_tags)
-    return frame.drop_duplicates('ioc', ignore_index=True)
-
-
 def save_csv(path, frame):
     """整批成功后再替换同日文件，避免下载或解析失败留下半份名单。"""
     if frame.empty:
         raise ValueError(f'没有可写入的 IoC: {path}')
     frame = merge_domains(frame)
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = NamedTemporaryFile(mode='w', encoding='utf-8', newline='', dir=path.parent,
-                             prefix=path.name + '.', suffix='.tmp', delete=False)
-    try:
-        with tmp:
-            frame.to_csv(tmp, index=False)
-        Path(tmp.name).replace(path)
-    finally:
-        Path(tmp.name).unlink(missing_ok=True)
+    path = write_csv(path, frame)
     logger.info('保存 %d 条黑名单记录到 %s', len(frame), path)
     return path
 

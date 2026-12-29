@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding:utf-8 -*-
-from modules.core import FeedsManager
+from modules.whitelist.core import FeedsManager
 
 
 class AlexaManager(FeedsManager):

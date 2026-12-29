@@ -9,9 +9,11 @@ MAIN_HOME = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
 CONF_HOME = os.path.join(MAIN_HOME, 'conf')
 TOOLS_HOME = os.path.join(MAIN_HOME, 'tools')
 PRIVATE_RESOURCE_HOME = os.path.join(MAIN_HOME, 'resources')
-DOWNLOAD_HOME = os.path.join(MAIN_HOME, 'download')
-if not os.path.exists(DOWNLOAD_HOME):
-    os.makedirs(DOWNLOAD_HOME)
+
+WHITE_DOWNHOME = os.path.join(MAIN_HOME, 'download', 'whitelist')
+if not os.path.exists(WHITE_DOWNHOME):
+    os.makedirs(WHITE_DOWNHOME)
+WHITE_RESOURCE_HOME = os.path.join(PRIVATE_RESOURCE_HOME, 'whitelist')
 
 #
 CONF_PATH = os.path.join(CONF_HOME, WORK_NAME+'.yaml')

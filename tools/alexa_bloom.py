@@ -4,12 +4,12 @@ import os
 import glob
 import tldextract
 from pybloom_live import BloomFilter
-from conf.paths import PRIVATE_RESOURCE_HOME
+from conf.paths import WHITE_RESOURCE_HOME
 from utils.filedir import reader_g
 from libs.logger import logger
 
 
-ALEXA_BLOOM_FILTER_1M_PATH = os.path.join(PRIVATE_RESOURCE_HOME, 'top-1m-sites.blm')
+ALEXA_BLOOM_FILTER_1M_PATH = os.path.join(WHITE_RESOURCE_HOME, 'top-1m-sites.blm')
 
 
 def _create(src_file: str | list, blm_file, capacity=1000000):
@@ -29,10 +29,10 @@ def _create(src_file: str | list, blm_file, capacity=1000000):
 def create_1m():
     capacity = 3000000
     filepaths = [
-        glob.glob(os.path.join(PRIVATE_RESOURCE_HOME, 'ad_gfw', 'ad_gfw.2*'))[-1],
-        glob.glob(os.path.join(PRIVATE_RESOURCE_HOME, 'alexa', 'alexa.2*'))[-1],
-        glob.glob(os.path.join(PRIVATE_RESOURCE_HOME, 'icp', 'icp.2*'))[-1],
-        os.path.join(PRIVATE_RESOURCE_HOME, 'whitelist.txt')
+        glob.glob(os.path.join(WHITE_RESOURCE_HOME, 'ad_gfw', 'ad_gfw.2*'))[-1],
+        glob.glob(os.path.join(WHITE_RESOURCE_HOME, 'alexa', 'alexa.2*'))[-1],
+        glob.glob(os.path.join(WHITE_RESOURCE_HOME, 'icp', 'icp.2*'))[-1],
+        os.path.join(WHITE_RESOURCE_HOME, 'whitelist.txt')
     ]
     _create(filepaths, ALEXA_BLOOM_FILTER_1M_PATH, capacity=capacity)
 

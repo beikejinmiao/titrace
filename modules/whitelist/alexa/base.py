@@ -3,15 +3,15 @@
 import os
 import pandas as pd
 from datetime import datetime
-from conf.paths import DOWNLOAD_HOME
+from conf.paths import WHITE_DOWNHOME
 from libs.web.downloader import download
 
 
-MOD_DOWNLOAD_HOME = os.path.join(DOWNLOAD_HOME, 'alexa', datetime.now().strftime('%Y%m%d'))
+MOD_WHITE_DOWNHOME = os.path.join(WHITE_DOWNHOME, 'alexa', datetime.now().strftime('%Y%m%d'))
 
 
 def crawl(url, outdir='tmp', auto_unzip=True, top=None, names=('Rank', 'Domain'), dom_field='Domain'):
-    info = download(url, outdir=os.path.join(MOD_DOWNLOAD_HOME, outdir), auto_unzip=auto_unzip)
+    info = download(url, outdir=os.path.join(MOD_WHITE_DOWNHOME, outdir), auto_unzip=auto_unzip)
     if not info.success:
         return list()  # empty
     #

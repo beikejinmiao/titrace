@@ -231,7 +231,7 @@ def retrieve(url, timeout=10, proxies=None):
 
 
 if __name__ == "__main__":
-    from conf.paths import DOWNLOAD_HOME
+    from conf.paths import WHITE_DOWNHOME
     file_url = 'https://filters.adtidy.org/windows/filters/5.txt'
-    response = download(file_url, out=DOWNLOAD_HOME)
+    response = download(file_url, out=WHITE_DOWNHOME)
     print(response)

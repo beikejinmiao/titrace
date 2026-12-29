@@ -7,7 +7,7 @@ import tldextract
 import concurrent.futures
 from libs.construct import importc
 from libs.web.downloader import is_data_file
-from conf.paths import DOWNLOAD_HOME, PRIVATE_RESOURCE_HOME
+from conf.paths import WHITE_DOWNHOME, WHITE_RESOURCE_HOME
 from utils.filedir import traverse, writer, reader_g
 from libs.logger import logger
 
@@ -16,11 +16,11 @@ class AbstractManager(object):
     def __init__(self, module: str, date: str=None):
         self.module = module
         self.date = datetime.now().strftime('%Y%m%d') if not date else date
-        self.download_home = os.path.join(DOWNLOAD_HOME, self.module, self.date)
-        self.resource_home = os.path.join(PRIVATE_RESOURCE_HOME, self.module)
+        self.download_home = os.path.join(WHITE_DOWNHOME, self.module, self.date)
+        self.resource_home = os.path.join(WHITE_RESOURCE_HOME, self.module)
         self.hosts = None
         self.domains = None
-        # ddns = tuple(reader(os.path.join(PRIVATE_RESOURCE_HOME, 'ddns.txt')))
+        # ddns = tuple(reader(os.path.join(WHITE_RESOURCE_HOME, 'ddns.txt')))
         # self.domextract = tldextract.TLDExtract(include_psl_private_domains=True, extra_suffixes=ddns)
         self.domextract = tldextract.TLDExtract()
 
@@ -76,7 +76,7 @@ class FeedsManager(AbstractManager):
     @property
     def _feed_fetch_funcs(self):
         functions = dict()
-        fetch_path = 'modules.{module}.feeds.%s.fetch'.format(module=self.module)
+        fetch_path = 'modules.whitelist.{module}.feeds.%s.fetch'.format(module=self.module)
         for pyfile in traverse(
                 os.path.join(os.path.dirname(os.path.abspath(__file__)), self.module, 'feeds'),
                 regex=r'^[^_].+\.py$'):

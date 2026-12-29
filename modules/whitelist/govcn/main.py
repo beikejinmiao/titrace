@@ -12,7 +12,7 @@ from libs.regex import is_gov_edu
 from libs.web.url import urlfile, urlsite
 from libs.web.page import page_href, page_title
 from libs.wrapper import threaded
-from modules.core import AbstractManager
+from modules.whitelist.core import AbstractManager
 from tools.alexa_bloom import ALEXA_BLOOM_FILTER_1M_PATH
 from libs.logger import logger
 

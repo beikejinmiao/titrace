@@ -5,7 +5,7 @@ import shutil
 import filetype
 import traceback
 from conf.config import requests_proxy, requests_timeout
-from conf.paths import DOWNLOAD_HOME
+from conf.paths import WHITE_DOWNHOME
 from libs.regex import html, js_css, coding, archive
 from libs.web import pywget
 from utils.filedir import traverse
@@ -13,7 +13,7 @@ from libs.logger import logger
 
 
 def download(url, outdir=None, timeout=requests_timeout, proxies=requests_proxy, auto_unzip=False):
-    outdir = DOWNLOAD_HOME if outdir is None else outdir
+    outdir = WHITE_DOWNHOME if outdir is None else outdir
     if not os.path.exists(outdir):
         os.makedirs(outdir)
     # 下载文件

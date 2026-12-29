@@ -1,59 +1,70 @@
 #!/usr/bin/env python
 # -*- coding:utf-8 -*-
-import os
-import shutil
+import csv
+import re
 from datetime import datetime
-import tldextract
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
 from conf.paths import BLOCK_DOWNHOME, BLOCK_RESOURCE_HOME
 from libs.logger import logger
 
 
-class BlockManager(object):
-    def __init__(self, module: str, date: str=None):
+FIELDS = ('ioc', 'category', 'organization')
+INLINE_COMMENT = re.compile(r'\s+#')
+
+
+def iter_iocs(lines):
+    """跳过空行和注释，指标类型由各来源判断。"""
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith('#'):
+            continue
+        yield INLINE_COMMENT.split(line, maxsplit=1)[0]
+
+
+def merge_tags(left, right):
+    """合并同一列内的非空标签，保持输出顺序稳定。"""
+    if left == right or not right:
+        return left
+    if not left:
+        return right
+    return '|'.join(sorted(set(left.split('|')) | set(right.split('|'))))
+
+
+def save_csv(path, rows):
+    """整批成功后再替换同日文件，避免下载或解析失败留下半份名单。"""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = NamedTemporaryFile(mode='w', encoding='utf-8', newline='', dir=path.parent,
+                             prefix=path.name + '.', suffix='.tmp', delete=False)
+    try:
+        with tmp:
+            writer = csv.writer(tmp)
+            writer.writerow(FIELDS)
+            count = 0
+            for count, row in enumerate(rows, start=1):
+                writer.writerow(row)
+            if not count:
+                raise ValueError(f'没有可写入的 IoC: {path}')
+        Path(tmp.name).replace(path)
+    finally:
+        Path(tmp.name).unlink(missing_ok=True)
+    logger.info('保存 %d 条黑名单记录到 %s', count, path)
+    return path
+
+
+class BlockManager:
+    def __init__(self, module: str, date: str = None):
         self.module = module
-        self.date = datetime.now().strftime('%Y%m%d') if not date else date
-        self.download_home = os.path.join(BLOCK_DOWNHOME, self.module, self.date)
-        self.resource_home = os.path.join(BLOCK_RESOURCE_HOME, self.module)
-        self.hosts = None
-        self.domains = None
-        # ddns = tuple(reader(os.path.join(BLOCK_RESOURCE_HOME, 'ddns.txt')))
-        # self.domextract = tldextract.TLDExtract(include_psl_private_domains=True, extra_suffixes=ddns)
-        self.domextract = tldextract.TLDExtract()
-
-    def _init_env(self):
-        if os.path.exists(self.download_home):
-            shutil.rmtree(self.download_home)
-            logger.warning('clear: %s' % self.download_home)
-        os.makedirs(self.download_home)
-        logger.info('mkdir: %s' % self.download_home)
-        if not os.path.exists(self.resource_home):
-            os.makedirs(self.resource_home)
-            logger.info('mkdir: %s' % self.resource_home)
-
-    def _save_host(self, copy=False):
-        """
-        copy设置为True时，避免多线程异步保存触发异常RuntimeError: dictionary changed size during iteration
-        """
-        if self.domains:
-            if isinstance(self.domains, dict):
-                suffix = 'json'
-            else:
-                suffix = 'txt'
-            self.save('%s.%s.%s' % (self.module, self.date, suffix), self.domains if not copy else self.domains.copy())
-        if self.hosts:
-            if isinstance(self.hosts, dict):
-                suffix = 'json'
-            else:
-                suffix = 'txt'
-            self.save('%s.host.%s.%s' % (self.module, self.date, suffix), self.hosts if not copy else self.hosts.copy())
-
-    def fetch(self):
-        """爬取"""
-        pass
+        self.date = date or datetime.now().strftime('%Y%m%d')
+        self.download_home = Path(BLOCK_DOWNHOME) / module / self.date
+        self.resource_home = Path(BLOCK_RESOURCE_HOME) / module
 
     def run(self):
-        """处理IoC"""
-        pass
+        """按来源产出 (ioc, category, organization)。"""
+        raise NotImplementedError
 
     def start(self):
-        pass
+        path = self.resource_home / f'{self.module}.{self.date}.csv'
+        return save_csv(path, self.run())

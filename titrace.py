@@ -25,22 +25,31 @@ def main(argv=None):
                         default='all', help='选择白名单、黑名单或全部服务，默认全部启动')
     service = parser.parse_args(argv).service
 
+    date = datetime.now().strftime('%Y%m%d')
     processes = []
+    white_processes = []
+    source_paths = []
     if service in ('blocklist', 'all'):
-        processes.append(Process(target=run_blocklist, name='blocklist'))
+        processes.append(Process(target=run_blocklist, args=(date,), name='blocklist'))
     if service in ('whitelist', 'all'):
         from modules.whitelist.ad_gfw.main import AdGfwManager
         from modules.whitelist.alexa.main import AlexaManager
         from modules.whitelist.icp.main import ICPManager
         from modules.whitelist.tihub.main import TihubManager
         for cls in (AdGfwManager, AlexaManager, ICPManager, TihubManager):
-            manager = cls()
-            processes.append(Process(target=manager.start, name=manager.module))
+            manager = cls(date=date)
+            source_paths.append(manager.source_path)
+            white_processes.append(Process(target=manager.start, name=manager.module))
+        processes.extend(white_processes)
 
     for pro in processes:
         pro.start()
     for pro in processes:
         pro.join()
+    # 任一白名单模块失败时不能读入同日旧分表。黑名单的成败不影响白名单。
+    if white_processes and all(pro.exitcode == 0 for pro in white_processes):
+        from modules.whitelist.summary import save_summary
+        save_summary(source_paths, date)
     if any(pro.exitcode != 0 for pro in processes):
         raise SystemExit(1)
 

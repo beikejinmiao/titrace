@@ -2,7 +2,7 @@
 
 ## 先选接入位置
 
-[主入口](titrace.py)按位置参数选择服务。`whitelist` 启动四个白名单进程，`blocklist` 启动一个黑名单进程，`all` 或省略参数会启动两者。等待全部结束后，任一子进程失败时返回非零退出码。黑名单有合并 CSV，白名单分模块保存，当前没有黑白名单冲突裁决或数据库写入。
+[主入口](titrace.py)按位置参数选择服务。`whitelist` 启动四个白名单进程，`blocklist` 启动一个黑名单进程，`all` 或省略参数会启动两者。父进程统一确定采集日期，等待全部结束后检查退出码。两个服务独立判断能否汇总。任一子进程失败时返回非零退出码。重合审查单独运行，采集流程不自动裁决冲突。
 
 | 模块 | 数据及用途 | 接入方式 |
 | --- | --- | --- |
@@ -24,13 +24,16 @@ start(refresh=True)
   ├─ _init_env()         清空并重建该模块、该日期的下载目录
   ├─ run()               由具体 Manager 组织处理
   │    ├─ fetch()        并发调用各 feed，或由单源模块自行下载
-  │    └─ add_host()     分别收集主机名和可注册域名
+  │    └─ add_host()     收集主机名、可注册域名及来源
+  ├─ save_sources()      写入模块来源 CSV
   └─ _save_host()        仅写入非空集合
 ```
 
 - 下载目录为 `download/whitelist/<模块>/<YYYYMMDD>/<来源>/`。日期默认取本地当天。
 - 结果目录为 `resources/whitelist/<模块>/`。以 `www.example.co.uk` 和 `img.example.co.uk` 为例，`<模块>.host.<日期>.txt` 保留两条主机名，`<模块>.<日期>.txt` 只保留一条 `example.co.uk`。
-- `add_host()` 将输入转成字符串并去除首尾空白，先保存 host，再用 `tldextract` 的 `top_domain_under_public_suffix` 提取可注册域名。两层各自去重，只有新增可注册域名时才返回该域名。它不会统一转小写、校验 host 或启用 `resources/ddns.txt`。
+- `add_host(host, source=feed)` 缓存主机名对应的可注册域名，使用 `tldextract` 的 `top_domain_under_public_suffix`。每次命中都记录来源，包括已有的主机名和同一主域下的其他子域。只有新增可注册域名时才返回该域名。多源模块使用 feed 文件名，单源模块用 `__info__`，当前分别是 `nodeseek` 和 `phishdestroy`。
+- [summary.py](modules/whitelist/summary.py) 对来源分表中的域名统一小写、IDNA 编码和格式校验，保留原有模块 TXT 的语义。每个进程写自己的 `<模块>.sources.<日期>.csv`，只向父进程提供文件路径。模块无有效域名或缺少来源时会失败。部分 URL 失败但模块仍有数据时，沿用原有来源的处理方式，需结合失败日志检查覆盖率。
+- 四个白名单进程全部成功，父进程才读取本次指定的四份分表。[公共工具](utils/domain_list.py) 对重复的 `ioc` 分别合并 `category` 和 `source`，用英文逗号分隔。两个标签列独立排序，不能按位置配对。汇总 CSV 与纯域名 TXT 由同一份排序结果生成。文件示例见 [README](README.md)。
 - [writer()](utils/filedir.py) 在 Manager 中按传入顺序写 UTF-8 文本，集合来源的顺序不保证稳定。字典写 JSON，例如 `govcn` 的标题映射。`ad_gfw` 另存 `ad_gfw.failed_urls.<日期>.json`，键为 URL，值为失败原因。
 - 同日重跑可能覆盖结果。若集合为空，旧的 host 或域名文件可能仍在。排查时对照 `titrace.log` 的保存记录与失败清单。
 - `start(refresh=False)` 只把下载目录中的数据文件逐行交给 `add_host()`，跳过各源解析及保存。CSV、JSON、规则文件不能靠这个开关还原正式结果。
@@ -73,7 +76,11 @@ Stamparm 的 `organization` 取自文件名中的组织或家族标识，不代�
 | `hacking_team.txt` | malware | hacking_team | 无已知分类时使用目录类别并保留完整家族名 |
 | `generic.txt` | generic | 空 | 只有类别时不推断组织 |
 
-运行 `python -m unittest tests.test_blocklist tests.test_titrace -v` 可离线验证文件名映射、域名校验、跨文件和跨源标签合并、失败时保留旧结果以及启动参数。
+## 独立审查与测试
+
+[compare_lists.py](tools/compare_lists.py) 仅依赖汇总 CSV 和第三方包，不导入业务模块。白名单输入应为每个可注册域名一行的汇总表。脚本分块读取黑名单，使用与白名单相同的公共后缀规则，保留主域和原始主机名的对应关系。默认分别取两个目录中日期最新的汇总表，可能跨日。复核特定批次时显式指定两份文件。
+
+运行 `python -m unittest discover -s tests -p "test_*.py" -v` 可离线验证来源标签、域名校验、聚合、启动参数、失败保护和审查报告。测试以临时目录和本地样例代替全量下载。
 
 ## 离线验证与已知问题
 
@@ -86,7 +93,6 @@ Stamparm 的 `organization` 取自文件名中的组织或家族标识，不代�
 | [find_domains()](libs/regex.py) 的匹配模式以 `$` 结尾，带尾部 `^` 的域名规则无结果，多行输入也会漏掉前面的域名 | 为规则结尾和多行内容分别准备样例，核对误收和漏收 |
 | [githubzip](modules/whitelist/ad_gfw/feeds/githubzip.py) 下载失败后仍访问 `filepath[1]`，可触发 `TypeError`。[webpage](modules/whitelist/ad_gfw/feeds/webpage.py) 写入未创建的目录会失败 | 分别模拟无文件、空压缩包、首次运行 |
 | `alexa.load(top=2)` 在三行样例中返回三行，`.loc` 包含右端点 | 对排名截断验证实际条数 |
-| `icp`、`tihub` 的下载日期在导入时计算，可能与 Manager 的自定义日期不同 | 指定历史日期，核对下载路径和输出路径 |
 | [布隆过滤器工具](tools/alexa_bloom.py) 读取 `resources/whitelist/whitelist.txt`，仓库维护的文件位于 `resources/whitelist.txt` | 启用 `govcn` 前核对输入和 `resources/whitelist/top-1m-sites.blm` 的位置 |
 
 ### 解析回归样例

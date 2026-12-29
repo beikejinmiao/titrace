@@ -15,6 +15,39 @@
 
 使用 `python titrace.py -h` 查看参数。白名单刷新会重建对应日期的下载目录。[govcn](modules/whitelist/govcn/main.py) 仍为独立实验模块，未纳入默认服务。
 
+## 白名单汇总
+
+执行 `python titrace.py whitelist`。四个模块均成功后，在 `resources/whitelist/` 下生成两份按可注册域名去重、排序的文件。
+
+| 文件 | 用途 |
+| --- | --- |
+| `whitelist.YYYYMMDD.csv` | `ioc` 为可注册域名，`category` 为命中的模块，`source` 为具体 feed 名 |
+| `whitelist.YYYYMMDD.txt` | 每行一个域名，无表头，与 CSV 的 `ioc` 列顺序一致 |
+
+同一域名的多个模块和来源各自去重，以英文逗号分隔。例如，`news.example.co.uk` 和 `www.example.co.uk` 均归入 `example.co.uk`。
+
+```csv
+ioc,category,source
+example.co.uk,"alexa,icp,tihub","nodeseek,phishdestroy,umbrella"
+```
+
+各模块原有的主机名和域名 TXT 继续保留。需要核对某个模块的来源时，查看 `resources/whitelist/<模块>/<模块>.sources.YYYYMMDD.csv`。
+
+## 独立审查黑白名单重合
+
+执行 `python tools/compare_lists.py`。脚本分别选择最近日期的黑名单和白名单汇总 CSV，在终端显示输入文件和重合数量。它只生成审查报告，不启动采集或修改名单。也可以显式指定文件和结果目录。
+
+```bash
+python tools/compare_lists.py --whitelist resources/whitelist/whitelist.20261229.csv --blocklist resources/blocklist/blocklist.20261230.csv --output-dir resources/review
+```
+
+| 默认输出 | 内容 |
+| --- | --- |
+| `resources/review/overlap.csv` | 每个重合的可注册域名一行，含双方标签、黑名单主机名数量和主域是否直接命中 |
+| `resources/review/overlap.details.csv` | 每条匹配的黑名单记录一行，保留原始 `block_ioc` 及其标签 |
+
+脚本把黑名单主机名归并到可注册域名后再比对。例如，只有 `bad.example.org` 在黑名单，而 `example.org` 在白名单时，报告中 `block_root_match` 为 `False`。对共享托管和动态域名服务，应结合明细审查，避免将单个子域的风险扩大到整个主域。
+
 ## 黑名单
 
 输出为 UTF-8 CSV，表头为 `ioc,category,organization`。两个来源分别保存，全部成功后更新当日合并文件。

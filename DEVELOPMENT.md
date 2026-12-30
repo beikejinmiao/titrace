@@ -60,7 +60,7 @@ start(refresh=True)
 
 - 来源在产出记录前调用 `is_block_domain()`。先精确排除动态域名清单中的条目，再用离线公共后缀表区分主域和子域。此处不要添加动态域名后缀，否则会将 `a.ddns.net` 误判为短主域。仅对没有子域的记录检查主体长度，IDNA 解码后须超过两个字符。
 - Stamparm 只接收整条为域名的 IoC。国际化域名通过 IDNA 转成 ASCII，检查每段长度为 1 至 63、总长不超过 253、字符和连字符位置合法，再使用 `tldextract` 自带的离线公共后缀表确认存在可注册域名。无需联网解析 DNS。保留完整子域，不从 URL、端口地址或通配符中截取域名。
-- `category` 和 `organization` 分别取所有命中文件的非空标签并集，按字典序用英文逗号拼接。两列独立排序，标签的位置不对应。PhishDestroy 与 Stamparm 重合时，合并表额外保留 `phish` 类别和 `phishdestroy` 组织。使用 pandas 读取 CSV 后再拆分字段内的标签。
+- `category` 和 `organization` 分别取所有命中文件的非空标签并集。分表和总表写出前均用 `normalize_tags()` 按英文逗号拆分、去除首尾空白、转小写并去重。同一域名下，类别优先保留两列共有的标签，例如类别为 `generic,miner` 时，组织 `miner,pripyat` 只保留 `pripyat`。两列独立排序，标签的位置不对应。PhishDestroy 与 Stamparm 重合时，合并表额外保留 `phish` 类别和 `phishdestroy` 组织。使用 pandas 读取 CSV 后再拆分字段内的标签。
 
 [PhishDestroy](modules/blocklist/phishdestroy/main.py) 从 `list.txt` 获取主机名，统一输出 `phish` 和 `phishdestroy`。[Stamparm](modules/blocklist/stamparm/main.py) 只处理 `STAMPARM_TRAILS_SOURCE_DIR` 下的 `.txt`。若其父目录为 Git 仓库，使用本地 `git archive` 读取已提交的 `HEAD:malware`，不拉取远端、不修改工作区。普通目录读取磁盘文件。
 

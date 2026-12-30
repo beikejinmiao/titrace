@@ -34,6 +34,33 @@ class BlocklistTests(unittest.TestCase):
         self.assertEqual(merge_tags(['apt,android', 'apt,phish', '']), 'android,apt,phish')
         self.assertEqual(merge_tags(['', '']), '')
 
+    def test_normalize_tags_in_single_and_merged_records(self):
+        first = self.root / 'first.csv'
+        second = self.root / 'second.csv'
+        fields = ['ioc', 'category', 'organization']
+        pd.DataFrame([
+            ('single.org', ' Android,android, Generic, ', 'GENERIC, Generic'),
+            ('merged.org', 'generic, generic', 'MINER,Pripyat,pripyat'),
+            ('other.org', 'APT', '001,apt30,001'),
+        ], columns=fields).to_csv(first, index=False)
+        pd.DataFrame([
+            ('merged.org', 'Miner,GENERIC', 'pripyat, miner, other'),
+        ], columns=fields).to_csv(second, index=False)
+        output = merge_sources([first, second], self.date)
+        self.assertEqual(pd.read_csv(output, dtype=str, keep_default_na=False).values.tolist(), [
+            ['single.org', 'android,generic', ''],
+            ['merged.org', 'generic,miner', 'other,pripyat'],
+            ['other.org', 'apt', '001,apt30'],
+        ])
+
+    def test_same_tag_in_both_columns_of_stamparm(self):
+        for filename in ('android_generic.txt', 'generic.txt', 'generic-1.txt'):
+            (self.trails / filename).write_text('example.org\n', encoding='utf-8')
+        path = StamparmManager(self.date).start()
+        self.assertEqual(pd.read_csv(path, keep_default_na=False).values.tolist(), [
+            ['example.org', 'android,generic', ''],
+        ])
+
     def test_invalid_source_does_not_replace_merged_csv(self):
         output = self.root / 'blocklist.20260101.csv'
         output.write_bytes(b'previous')

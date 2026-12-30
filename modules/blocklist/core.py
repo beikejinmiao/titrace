@@ -2,6 +2,7 @@
 # -*- coding:utf-8 -*-
 import re
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 
 import idna
@@ -46,11 +47,26 @@ def iter_iocs(lines):
         yield INLINE_COMMENT.split(line, maxsplit=1)[0]
 
 
+@lru_cache(maxsize=8192)
+def normalize_tags(category, organization):
+    """同一标签只保留一次。类别与组织同名时，保留在类别中。"""
+    def split_tags(value):
+        return {tag.strip().lower() for tag in value.split(',') if tag.strip()}
+
+    categories = split_tags(category)
+    organizations = split_tags(organization) - categories
+    return ','.join(sorted(categories)), ','.join(sorted(organizations))
+
+
 def save_csv(path, frame):
     """整批成功后再替换同日文件，避免下载或解析失败留下半份名单。"""
     if frame.empty:
         raise ValueError(f'没有可写入的 IoC: {path}')
     frame = merge_domains(frame)
+    # 分表中只出现一次的域名也可能已携带多值。相同的标签组合复用一次计算。
+    labels = ['category', 'organization']
+    pairs = map(normalize_tags, frame['category'], frame['organization'])
+    frame[labels] = pd.DataFrame.from_records(pairs, columns=labels, index=frame.index)
     path = write_csv(path, frame)
     logger.info('保存 %d 条黑名单记录到 %s', len(frame), path)
     return path

@@ -75,7 +75,7 @@ python tools/compare_lists.py --whitelist resources/whitelist/whitelist.20261229
 
 PhishDestroy 下载 [list.txt](https://raw.githubusercontent.com/phishdestroy/destroylist/main/list.txt)，类别为 `phish`，组织为 `phishdestroy`。Stamparm 只读取 [本地路径](conf/paths.py) 指定的 `../trails/malware/`。Git 仓库使用本地 `HEAD` 快照，不包含未提交的改动，普通目录直接读取 `.txt`。
 
-Stamparm 只保留经过格式和公共后缀校验的完整域名，保留子域层级，跳过 URL、IP、端口、通配符等其他指标。分表和合并表均按域名去重。类别与组织各自去重排序，多值以英文逗号分隔，pandas 写入时自动为含逗号的字段添加双引号。例如，同一域名出现在 `android_besyria.txt`、`apt_30.txt` 和 PhishDestroy 时，合并表中只写一行。
+Stamparm 只保留经过格式和公共后缀校验的完整域名，保留子域层级，跳过 URL、IP、端口、通配符等其他指标。分表和合并表均按域名去重。类别和组织标签去掉首尾空白、统一小写、去重排序。同一标签在两列中都出现时只保留在 `category` 中。多值以英文逗号分隔，pandas 写入时自动为含逗号的字段添加双引号。例如，同一域名出现在 `android_besyria.txt`、`apt_30.txt` 和 PhishDestroy 时，合并表中只写一行。
 
 ```csv
 ioc,category,organization

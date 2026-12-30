@@ -32,6 +32,7 @@ start(refresh=True)
 - 下载目录为 `download/whitelist/<模块>/<YYYYMMDD>/<来源>/`。日期默认取本地当天。
 - 结果目录为 `resources/whitelist/<模块>/`。以 `www.example.co.uk` 和 `img.example.co.uk` 为例，`<模块>.host.<日期>.txt` 保留两条主机名，`<模块>.<日期>.txt` 只保留一条 `example.co.uk`。
 - `add_host(host, source=feed)` 缓存主机名对应的可注册域名，使用 `tldextract` 的 `top_domain_under_public_suffix`。每次命中都记录来源，包括已有的主机名和同一主域下的其他子域。只有新增可注册域名时才返回该域名。多源模块使用 feed 文件名，单源模块用 `__info__`，当前分别是 `nodeseek` 和 `phishdestroy`。
+- [公共工具](utils/domain_list.py) 每个进程缓存一次 [动态域名清单](resources/ddns.txt)。`add_host()` 在记录主机名前排除精确匹配项。白名单将清单传给 `tldextract` 的 `extra_suffixes`，例如 `www.company.ddns.net` 归入 `company.ddns.net`。旧分表若已归并为平台域名，需要从原始主机名重建才能恢复用户域名。
 - [summary.py](modules/whitelist/summary.py) 对来源分表中的域名统一小写、IDNA 编码和格式校验，保留原有模块 TXT 的语义。每个进程写自己的 `<模块>.sources.<日期>.csv`，只向父进程提供文件路径。模块无有效域名或缺少来源时会失败。部分 URL 失败但模块仍有数据时，沿用原有来源的处理方式，需结合失败日志检查覆盖率。
 - 四个白名单进程全部成功，父进程才读取本次指定的四份分表。[公共工具](utils/domain_list.py) 对重复的 `ioc` 分别合并 `category` 和 `source`，用英文逗号分隔。两个标签列独立排序，不能按位置配对。汇总 CSV 与纯域名 TXT 由同一份排序结果生成。文件示例见 [README](README.md)。
 - [writer()](utils/filedir.py) 在 Manager 中按传入顺序写 UTF-8 文本，集合来源的顺序不保证稳定。字典写 JSON，例如 `govcn` 的标题映射。`ad_gfw` 另存 `ad_gfw.failed_urls.<日期>.json`，键为 URL，值为失败原因。
@@ -57,6 +58,7 @@ start(refresh=True)
 
 两个来源均跳过空行、以 `#` 开头的注释和空白后的行尾注释。域名统一小写并去掉末尾的根标签点。每个分表和合并表内，一个域名仅占一行。
 
+- 来源在产出记录前调用 `is_block_domain()`。先精确排除动态域名清单中的条目，再用离线公共后缀表区分主域和子域。此处不要添加动态域名后缀，否则会将 `a.ddns.net` 误判为短主域。仅对没有子域的记录检查主体长度，IDNA 解码后须超过两个字符。
 - Stamparm 只接收整条为域名的 IoC。国际化域名通过 IDNA 转成 ASCII，检查每段长度为 1 至 63、总长不超过 253、字符和连字符位置合法，再使用 `tldextract` 自带的离线公共后缀表确认存在可注册域名。无需联网解析 DNS。保留完整子域，不从 URL、端口地址或通配符中截取域名。
 - `category` 和 `organization` 分别取所有命中文件的非空标签并集，按字典序用英文逗号拼接。两列独立排序，标签的位置不对应。PhishDestroy 与 Stamparm 重合时，合并表额外保留 `phish` 类别和 `phishdestroy` 组织。使用 pandas 读取 CSV 后再拆分字段内的标签。
 
@@ -78,7 +80,7 @@ Stamparm 的 `organization` 取自文件名中的组织或家族标识，不代�
 
 ## 独立审查与测试
 
-[compare_lists.py](tools/compare_lists.py) 仅依赖汇总 CSV 和第三方包，不导入业务模块。白名单输入应为每个可注册域名一行的汇总表。脚本分块读取黑名单，使用与白名单相同的公共后缀规则，保留主域和原始主机名的对应关系。默认分别取两个目录中日期最新的汇总表，可能跨日。复核特定批次时显式指定两份文件。
+[compare_lists.py](tools/compare_lists.py) 独立读取汇总 CSV 和 [动态域名清单](resources/ddns.txt)，不导入业务模块。白名单输入应为每个可注册域名一行的汇总表。脚本分块读取黑名单，使用与白名单相同的公共后缀和动态域名规则，保留主域和原始主机名的对应关系。默认分别取两个目录中日期最新的汇总表，可能跨日。复核特定批次时显式指定两份文件。
 
 运行 `python -m unittest discover -s tests -p "test_*.py" -v` 可离线验证来源标签、域名校验、聚合、启动参数、失败保护和审查报告。测试以临时目录和本地样例代替全量下载。
 

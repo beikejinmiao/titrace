@@ -15,6 +15,21 @@
 
 使用 `python titrace.py -h` 查看参数。白名单刷新会重建对应日期的下载目录。[govcn](modules/whitelist/govcn/main.py) 仍为独立实验模块，未纳入默认服务。
 
+## 域名过滤
+
+黑白名单都按 [动态域名清单](resources/ddns.txt) 精确排除平台域名。清单每行一个完整域名，修改后下次启动生效。白名单和重合审查把清单中的域名当作额外后缀，按平台下的用户域名汇总。
+
+黑名单还会排除主体长度不超过两个字符的可注册域名本身。长度只计算公共后缀前的那一段，国际化域名按解码后的字符数计算。子域名不受长度限制。
+
+| 输入 | 黑名单 | 白名单汇总 |
+| --- | --- | --- |
+| `ed.cc` | 移除 | `ed.cc` |
+| `xyz.ed.cc` | `xyz.ed.cc` | `ed.cc` |
+| `ab.co.uk` | 移除 | `ab.co.uk` |
+| `ddns.net` | 移除 | 移除 |
+| `company.ddns.net` | `company.ddns.net` | `company.ddns.net` |
+| `www.company.ddns.net` | `www.company.ddns.net` | `company.ddns.net` |
+
 ## 白名单汇总
 
 执行 `python titrace.py whitelist`。四个模块均成功后，在 `resources/whitelist/` 下生成两份按可注册域名去重、排序的文件。

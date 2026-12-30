@@ -1,4 +1,5 @@
 import unittest
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -19,9 +20,10 @@ class CompareListsTests(unittest.TestCase):
         self.white.parent.mkdir()
         self.black.parent.mkdir()
         self.out = self.root / 'review'
-        extract = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
-        self.enterContext(patch('tools.compare_lists.tldextract.TLDExtract', return_value=extract))
+        offline = partial(tldextract.TLDExtract, suffix_list_urls=(), cache_dir=None)
+        self.enterContext(patch('tools.compare_lists.tldextract.TLDExtract', offline))
         self.enterContext(patch.object(compare_lists, 'RESOURCES', self.root))
+        (self.root / 'ddns.txt').write_text('DDNS.NET. # platform\n', encoding='utf-8-sig')
         pd.DataFrame([
             ('example.co.uk', 'alexa,icp', 'nodeseek,umbrella'),
             ('other.org', 'ad_gfw', 'firebog'),
@@ -45,6 +47,22 @@ class CompareListsTests(unittest.TestCase):
         details = pd.read_csv(self.out / 'overlap.details.csv', keep_default_na=False)
         self.assertCountEqual(details['block_ioc'], ['Sub.EXAMPLE.co.uk.', 'dev.example.co.uk'])
         self.assertEqual(inputs, (self.white.read_bytes(), self.black.read_bytes()))
+
+    def test_match_ddns_users_independently(self):
+        pd.DataFrame([
+            ('company.ddns.net', 'alexa', 'umbrella'),
+            ('ddns.net', 'icp', 'nodeseek'),
+            ('ed.cc', 'alexa', 'tranco'),
+        ], columns=compare_lists.WHITE_FIELDS).to_csv(self.white, index=False)
+        pd.DataFrame([
+            ('www.company.ddns.net', 'phish', 'phishdestroy'),
+            ('other.ddns.net', 'generic', ''),
+            ('ddns.net', 'generic', ''),
+            ('xyz.ed.cc', 'generic', ''),
+        ], columns=compare_lists.BLOCK_FIELDS).to_csv(self.black, index=False)
+        report, details = compare_lists.compare(self.white, self.black, self.out)
+        self.assertEqual(pd.read_csv(report).ioc.tolist(), ['company.ddns.net', 'ed.cc'])
+        self.assertEqual(pd.read_csv(details).block_ioc.tolist(), ['www.company.ddns.net', 'xyz.ed.cc'])
 
     def test_root_match(self):
         pd.DataFrame([('OTHER.ORG.', 'generic', '')], columns=compare_lists.BLOCK_FIELDS).to_csv(

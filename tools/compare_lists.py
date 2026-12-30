@@ -36,6 +36,17 @@ def union_tags(values):
     return ','.join(sorted({tag for value in values for tag in value.split(',') if tag}))
 
 
+def domain_extractor():
+    """独立读取白名单使用的动态域名清单，按平台下的用户域名比对。"""
+    suffixes = set()
+    with (RESOURCES / 'ddns.txt').open(encoding='utf-8-sig') as source:
+        for line in source:
+            value = line.partition('#')[0].strip().lstrip('.')
+            if value:
+                suffixes.add(canonical_host(value))
+    return tldextract.TLDExtract(extra_suffixes=tuple(suffixes))
+
+
 def compare(whitelist, blocklist, output_dir):
     # 白名单汇总表的 ioc 已是唯一的可注册域名。黑名单保留原主机名以便定位。
     white = pd.read_csv(whitelist, usecols=WHITE_FIELDS, dtype=str, keep_default_na=False)
@@ -43,7 +54,7 @@ def compare(whitelist, blocklist, output_dir):
     white = white.set_index('ioc')
     if not white.index.is_unique:
         raise ValueError('白名单中有重复域名，请提供按域名去重的白名单汇总 CSV')
-    extract = tldextract.TLDExtract()
+    extract = domain_extractor()
     hits = []
     with pd.read_csv(blocklist, usecols=BLOCK_FIELDS, dtype=str, keep_default_na=False,
                      chunksize=100_000) as chunks:

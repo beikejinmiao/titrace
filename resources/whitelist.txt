@@ -64,7 +64,6 @@ governance-solutions.com
 # DNS Server
 dyndns.com
 dnssina.com
-ddns.info
 # dnset.com
 # cloudns.us
 
@@ -91,7 +90,6 @@ anteldata.net.uy
 cjb.com
 grics.net
 din.cz
-3322.org
 icloud.com.cn
 huawei-3com.com
 

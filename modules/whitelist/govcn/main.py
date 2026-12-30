@@ -15,6 +15,7 @@ from libs.wrapper import threaded
 from modules.whitelist.core import AbstractManager
 from tools.alexa_bloom import ALEXA_BLOOM_FILTER_1M_PATH
 from libs.logger import logger
+from utils.domain_list import is_dynamic_domain
 
 
 class WebsiteManager(AbstractManager):
@@ -45,7 +46,7 @@ class WebsiteManager(AbstractManager):
 
     def add_host(self, host, domain=None, title='', update=False):
         host = str(host).strip().lower()
-        if not host:
+        if not host or is_dynamic_domain(host):
             return
         if host not in self.hosts:
             self.hosts[host] = title
@@ -54,7 +55,7 @@ class WebsiteManager(AbstractManager):
             if title and (old_title or update is True):
                 self.hosts[host] = title
         #
-        if domain is None:
+        if domain is None or is_dynamic_domain(domain):
             domain = self.domextract(host).top_domain_under_public_suffix
         if not domain:
             return
@@ -65,8 +66,7 @@ class WebsiteManager(AbstractManager):
             if title and (old_title or update is True):
                 self.domains[domain] = title
 
-    @staticmethod
-    def _home_page(url):
+    def _home_page(self, url):
         site = urlsite(url)
         parts = urlparse(url)
         _homepage = '{scheme}://{host}'.format(scheme=parts.scheme, host=site.hostname)
@@ -76,7 +76,8 @@ class WebsiteManager(AbstractManager):
         if _homepage == url or homepage == url:
             is_home_page = True
 
-        return is_home_page, site.hostname, site.reg_domain, homepage
+        domain = self.domextract(site.hostname).top_domain_under_public_suffix
+        return is_home_page, site.hostname, domain, homepage
 
     # 过滤IP URL、过滤主机名URL(例如：localhost, test)
     ip_local_url = re.compile(r'^(\w+://)?((\d+.){3}\d+|\w+)(:\d+)?(/|$)')

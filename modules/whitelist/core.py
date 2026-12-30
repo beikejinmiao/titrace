@@ -10,7 +10,7 @@ from libs.construct import importc
 from libs.web.downloader import is_data_file
 from conf.paths import WHITE_DOWNHOME, WHITE_RESOURCE_HOME
 from utils.filedir import traverse, writer, reader_g
-from utils.domain_list import merge_tags
+from utils.domain_list import ddns_suffixes, is_dynamic_domain, merge_tags
 from libs.logger import logger
 
 
@@ -22,9 +22,8 @@ class AbstractManager(object):
         self.resource_home = os.path.join(WHITE_RESOURCE_HOME, self.module)
         self.hosts = None
         self.domains = None
-        # ddns = tuple(reader(os.path.join(WHITE_RESOURCE_HOME, 'ddns.txt')))
-        # self.domextract = tldextract.TLDExtract(include_psl_private_domains=True, extra_suffixes=ddns)
-        self.domextract = tldextract.TLDExtract()
+        # 将 DDNS 平台视为后缀，防止用户域名重新归并为平台本身。
+        self.domextract = tldextract.TLDExtract(extra_suffixes=tuple(ddns_suffixes()))
 
     def _init_env(self):
         if os.path.exists(self.download_home):
@@ -114,7 +113,7 @@ class FeedsManager(AbstractManager):
     def add_host(self, host: str, source: str = ''):
         """保留首次出现顺序。重复 host 也要记录新来源，仅首次发现域名时返回它。"""
         host = str(host).strip()
-        if not host:
+        if not host or is_dynamic_domain(host):
             return
         if host not in self._host_domains:
             self.hosts.append(host)

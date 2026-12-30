@@ -1,5 +1,6 @@
 import json
 import unittest
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -21,15 +22,45 @@ class WhitelistTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.day = '20261220'
-        self.extract = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
+        offline = partial(tldextract.TLDExtract, suffix_list_urls=(), cache_dir=None)
+        self.enterContext(patch('modules.whitelist.core.tldextract.TLDExtract', offline))
         self.enterContext(patch('modules.whitelist.core.WHITE_DOWNHOME', self.root / 'downloads'))
         self.enterContext(patch('modules.whitelist.core.WHITE_RESOURCE_HOME', self.root))
         self.enterContext(patch('modules.whitelist.summary.WHITE_RESOURCE_HOME', self.root))
 
     def manager(self, cls):
-        manager = cls(date=self.day)
-        manager.domextract = self.extract
-        return manager
+        return cls(date=self.day)
+
+    def test_keep_ddns_users_and_short_roots(self):
+        manager = self.manager(AlexaManager)
+        hosts = ['company.ddns.net', 'a.ddns.net', 'ed.cc', 'xyz.ed.cc', 'myddns.net',
+                 'x.go.dyndns.org', 'a.pages.xflowedge.com']
+        with patch.object(manager, 'fetch', return_value={
+            'umbrella': ['DDNS.NET.', 'go.dyndns.org', 'pages.xflowedge.com', *hosts],
+            'tranco': ['www.company.ddns.net'],
+        }):
+            manager.start()
+        self.assertEqual(manager.hosts, [*hosts, 'www.company.ddns.net'])
+        expected = sorted(set(hosts) - {'xyz.ed.cc'})
+        self.assertCountEqual(manager.domains, expected)
+        self.assertCountEqual(pd.read_csv(manager.source_path).ioc, expected)
+        csv, txt = save_summary([manager.source_path], self.day)
+        result = pd.read_csv(csv).set_index('ioc')
+        self.assertEqual(result.index.tolist(), expected)
+        self.assertEqual(result.loc['company.ddns.net', 'source'], 'tranco,umbrella')
+        self.assertEqual(txt.read_text(encoding='utf-8').splitlines(), expected)
+
+    def test_filter_platforms_on_export_and_reaggregation(self):
+        path = self.root / 'sources.csv'
+        save_sources(path, 'alexa', {'DDNS.NET.': 'umbrella', 'company.ddns.net': 'tranco'})
+        self.assertEqual(pd.read_csv(path).ioc.tolist(), ['company.ddns.net'])
+        legacy = self.root / 'old.csv'
+        legacy.write_text('ioc,category,source\nddns.net,icp,nodeseek\n', encoding='utf-8')
+        csv, _ = save_summary([path, legacy], self.day)
+        self.assertEqual(pd.read_csv(csv).ioc.tolist(), ['company.ddns.net'])
+        with self.assertRaises(ValueError):
+            save_summary([legacy], self.day)
+        self.assertEqual(pd.read_csv(csv).ioc.tolist(), ['company.ddns.net'])
 
     def test_feed_sources_and_summary(self):
         ad = self.manager(AdGfwManager)

@@ -8,7 +8,7 @@ import pandas as pd
 
 from conf.paths import WHITE_RESOURCE_HOME
 from libs.logger import logger
-from utils.domain_list import canonical_host, merge_domains, write_csv
+from utils.domain_list import canonical_host, ddns_suffixes, merge_domains, write_csv
 
 
 FIELDS = ('ioc', 'category', 'source')
@@ -21,6 +21,7 @@ def save_sources(path, category, domain_sources):
         'category': category,
         'source': list(domain_sources.values()),
     }).dropna(subset=['ioc'])
+    frame = frame.loc[~frame['ioc'].isin(ddns_suffixes())]
     if frame.empty or frame['source'].eq('').any():
         raise ValueError(f'{category} 没有有效域名或缺少来源，取消更新白名单')
     return write_csv(path, merge_domains(frame))
@@ -34,7 +35,12 @@ def save_summary(paths, date):
         if tuple(frame.columns) != FIELDS or frame.empty or frame.eq('').any().any():
             raise ValueError(f'白名单分表为空或字段不完整: {path}')
         frames.append(frame)
-    result = merge_domains(pd.concat(frames, ignore_index=True))
+    result = pd.concat(frames, ignore_index=True)
+    # 兼容重新汇总时使用旧分表的情况。
+    result = result.loc[~result['ioc'].isin(ddns_suffixes())]
+    if result.empty:
+        raise ValueError('过滤动态域名后白名单为空，取消更新')
+    result = merge_domains(result)
     result.sort_values('ioc', inplace=True, ignore_index=True)
 
     root = Path(WHITE_RESOURCE_HOME)

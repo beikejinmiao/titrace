@@ -1,10 +1,13 @@
 #!/usr/bin/env python
 # -*- coding:utf-8 -*-
 import re
+from functools import lru_cache
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 import idna
+
+from conf.paths import DDNS_PATH
 
 
 LABEL = r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
@@ -23,6 +26,30 @@ def canonical_host(value):
     if len(host) > 253 or not DOMAIN.fullmatch(host):
         return None
     return host
+
+
+@lru_cache(maxsize=1)
+def ddns_suffixes():
+    """每个采集进程只读一次动态域名清单。"""
+    suffixes = set()
+    with open(DDNS_PATH, encoding='utf-8-sig') as source:
+        for line in source:
+            value = line.partition('#')[0].strip().lstrip('.')
+            if not value:
+                continue
+            suffix = canonical_host(value)
+            if not suffix:
+                raise ValueError(f'无效的动态域名后缀: {value}')
+            suffixes.add(suffix)
+    return frozenset(suffixes)
+
+
+def is_dynamic_domain(host):
+    """只排除清单中的域名本身，保留其下的用户域名。"""
+    host = host.strip().lower().strip('.')
+    if not host.isascii():
+        host = canonical_host(host) or host
+    return host in ddns_suffixes()
 
 
 def merge_tags(values):

@@ -9,6 +9,7 @@ MAIN_HOME = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
 CONF_HOME = os.path.join(MAIN_HOME, 'conf')
 TOOLS_HOME = os.path.join(MAIN_HOME, 'tools')
 PRIVATE_RESOURCE_HOME = os.path.join(MAIN_HOME, 'resources')
+DDNS_PATH = os.path.join(PRIVATE_RESOURCE_HOME, 'ddns.txt')
 
 WHITE_DOWNHOME = os.path.join(MAIN_HOME, 'download', 'whitelist')
 WHITE_RESOURCE_HOME = os.path.join(PRIVATE_RESOURCE_HOME, 'whitelist')

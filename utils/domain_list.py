@@ -28,6 +28,21 @@ def canonical_host(value):
     return host
 
 
+def _ddns_name(value):
+    host = canonical_host(value)
+    if host or not value.isascii() or 'xn--' not in value.lower():
+        return host
+    # 部分平台使用旧版 IDNA 允许的符号域名。仅在排除清单中兼容其 ASCII 编码。
+    host = value.lower().removesuffix('.')
+    if len(host) > 253 or not DOMAIN.fullmatch(host):
+        return None
+    try:
+        host.encode('ascii').decode('idna')
+    except UnicodeError:
+        return None
+    return host
+
+
 @lru_cache(maxsize=1)
 def ddns_suffixes():
     """每个采集进程只读一次动态域名清单。"""
@@ -37,7 +52,7 @@ def ddns_suffixes():
             value = line.partition('#')[0].strip().lstrip('.')
             if not value:
                 continue
-            suffix = canonical_host(value)
+            suffix = _ddns_name(value)
             if not suffix:
                 raise ValueError(f'无效的动态域名后缀: {value}')
             suffixes.add(suffix)

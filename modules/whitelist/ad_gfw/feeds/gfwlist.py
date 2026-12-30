@@ -1,9 +1,11 @@
 #!/usr/bin/env python
 # -*- coding:utf-8 -*-
-import os
 import base64
+import binascii
+import os
+from pathlib import Path
+
 from libs.regex import find_domains
-from utils.filedir import reader_g
 from libs.web.downloader import download
 from modules.whitelist.ad_gfw.base import MOD_WHITE_DOWNHOME
 
@@ -16,19 +18,17 @@ def fetch(outdir=None):
     domains = set()
     failed_urls = dict()
     info = download(__url__, outdir=os.path.join(MOD_WHITE_DOWNHOME, __info__) if not outdir else outdir)
-    if not info.success:
+    if not info.success or not info.filepath:
         failed_urls[__url__] = info.desc
-    if not info.filepath:
-        return domains, failed_urls    # empty
-    #
-    content = b''
-    for line in reader_g(info.filepath):
-        try:
-            content += base64.decodebytes(bytes(line, encoding='utf-8'))
-        except:
-            pass
-    text = str(content, encoding='utf-8')
-    for host in find_domains(text):
-        domains.add(host.lower())
+        return domains, failed_urls
+    try:
+        text = base64.decodebytes(Path(info.filepath).read_bytes()).decode('utf-8-sig')
+    except (binascii.Error, UnicodeDecodeError) as exc:
+        return domains, {__url__: str(exc)}
+    # find_domains 匹配行末。完整解码后逐条处理规则，跳过说明和文件头。
+    for line in text.splitlines():
+        rule = line.strip()
+        if rule and not rule.startswith(('!', '[')):
+            domains.update(find_domains(rule))
     return domains, failed_urls
 

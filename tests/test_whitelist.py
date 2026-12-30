@@ -1,3 +1,4 @@
+import base64
 import json
 import unittest
 from functools import partial
@@ -9,6 +10,7 @@ import pandas as pd
 import tldextract
 
 from libs.web.pywget import RespFileInfo
+from modules.whitelist.ad_gfw.feeds import gfwlist
 from modules.whitelist.ad_gfw.main import AdGfwManager
 from modules.whitelist.alexa.main import AlexaManager
 from modules.whitelist.icp.main import ICPManager
@@ -61,6 +63,20 @@ class WhitelistTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             save_summary([legacy], self.day)
         self.assertEqual(pd.read_csv(csv).ioc.tolist(), ['company.ddns.net'])
+
+    def test_gfwlist_extracts_each_rule_after_decoding(self):
+        raw = self.root / 'gfwlist.txt'
+        data = b'[AutoProxy 0.2.9]\r\n! See ignored.org\r\n||One.org\r\n.two.org\r\n||one.org\r\n! end'
+        encoded = base64.b64encode(data)
+        raw.write_bytes(encoded[:19] + b'\n' + encoded[19:])
+        response = RespFileInfo(filepath=str(raw), success=True)
+        with patch.object(gfwlist, 'download', return_value=response), \
+                patch('libs.regex.tldextract.extract', tldextract.TLDExtract()):
+            self.assertEqual(gfwlist.fetch(), ({'one.org', 'two.org'}, {}))
+            raw.write_bytes(b'broken')
+            hosts, failed = gfwlist.fetch()
+            self.assertFalse(hosts)
+            self.assertIn(gfwlist.__url__, failed)
 
     def test_feed_sources_and_summary(self):
         ad = self.manager(AdGfwManager)

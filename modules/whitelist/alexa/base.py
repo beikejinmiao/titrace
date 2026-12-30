@@ -28,8 +28,7 @@ def load(path, top=None, names=('Rank', 'Domain')):
     # 1,google.com
     # 2,youtube.com
     # 3,microsoft.com
-    df = pd.read_csv(path, names=names)
-    if top and isinstance(top, int) and top > 0:
-        df = df.loc[:min(df.shape[0], top)]
-    return df
+    # 直接限制数据行数，避免把整份排名表读入内存或多取一行。
+    limit = top if isinstance(top, int) and top > 0 else None
+    return pd.read_csv(path, names=names, nrows=limit)
 

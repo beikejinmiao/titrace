@@ -114,8 +114,7 @@ example.org,"android,apt,phish","apt30,besyria,phishdestroy"
     https://statvoo.com/dl/top-1million-sites.csv.zip
  - [**Tranco**](https://tranco-list.eu/)     
     https://tranco-list.eu/top-1m.csv.zip
- - [**DomCop**](https://www.domcop.com/top-10-million-websites)       
-    https://www.domcop.com/files/top/top10milliondomains.csv.zip
+ - [**DomCop**](https://www.domcop.com/top-10-million-websites) 仅取[原始排名表](https://openpagerank.keywordseverywhere.com/downloads/top10milliondomains.csv.zip)前 50 万条，再按可注册域名过滤、去重。
  - [**BuiltWith**](https://builtwith.com/top-1m)     
     https://builtwith.com/dl/builtwith-top1m.zip
 

@@ -69,8 +69,9 @@ class BlocklistTests(unittest.TestCase):
     def test_normalize_domain(self):
         valid = {
             'A-b.Example.Co.UK.': 'a-b.example.co.uk',
-            '例子.中国': 'xn--fsqu00a.xn--fiqs8s',
-            'xn--fsqu00a.xn--fiqs8s': 'xn--fsqu00a.xn--fiqs8s',
+            '例子站.中国': 'xn--fsqu00a8qz.xn--fiqs8s',
+            'xn--fsqu00a8qz.xn--fiqs8s': 'xn--fsqu00a8qz.xn--fiqs8s',
+            'www.例子.中国': 'www.xn--fsqu00a.xn--fiqs8s',
             '123.example.technology': '123.example.technology',
             'a' * 63 + '.org': 'a' * 63 + '.org',
         }
@@ -78,6 +79,7 @@ class BlocklistTests(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertEqual(normalize_domain(value), expected)
         invalid = [
+            '例子.中国', 'xn--fsqu00a.xn--fiqs8s',
             '', 'localhost', 'com', 'co.uk', 'example.invalid', '.example.org',
             '192.0.2.1', '192.0.2.1:80', '2001:db8::1', '192.0.2.0/24',
             'user@example.org', 'example.org:443', 'example.org/path', 'https://example.org',
@@ -88,6 +90,22 @@ class BlocklistTests(unittest.TestCase):
         for value in invalid:
             with self.subTest(value=value):
                 self.assertIsNone(normalize_domain(value))
+
+    def test_filter_only_short_roots_and_exact_ddns_names(self):
+        removed = ['ED.CC.', 'a.org', '12.co.uk', 'DDNS.NET.', 'go.dyndns.org']
+        kept = ['xyz.ed.cc', 'a.b.ed.cc', 'x.a.org', 'sub.12.co.uk', 'abc.cc',
+                'company.ddns.net', 'a.ddns.net', 'x.go.dyndns.org', 'myddns.net']
+        for path in (self.phish, self.trails / 'apt_30.txt'):
+            path.write_text('\n'.join(removed + kept), encoding='utf-8')
+        with patch.object(PhishDestroyManager, 'fetch', return_value=self.phish):
+            output = run_blocklist(self.date)
+        for source in ('phishdestroy', 'stamparm'):
+            table = self.root / source / f'{source}.{self.date}.csv'
+            self.assertCountEqual(pd.read_csv(table).ioc, kept)
+        merged = pd.read_csv(output)
+        self.assertCountEqual(merged.ioc, kept)
+        self.assertTrue(merged.category.eq('apt,phish').all())
+        self.assertTrue(merged.organization.eq('apt30,phishdestroy').all())
 
     def test_merged_csv(self):
         (self.trails / 'apt_30.txt').write_text(

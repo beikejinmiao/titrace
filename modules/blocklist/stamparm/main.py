@@ -7,22 +7,16 @@ import subprocess
 import tarfile
 from pathlib import Path
 
-import tldextract
-
 from conf.paths import STAMPARM_TRAILS_SOURCE_DIR
 from libs.logger import logger
-from modules.blocklist.core import BlockManager, iter_iocs
+from modules.blocklist.core import BlockManager, is_block_domain, iter_iocs
 from utils.domain_list import canonical_host
-
-
-# 仅使用依赖自带的公共后缀表，处理本地名单时不发起网络请求。
-EXTRACT = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
 
 
 def normalize_domain(ioc):
     """只接受完整域名，保留所有子域层级，不从其他类型的 IoC 中截取。"""
     host = canonical_host(ioc)
-    if not host or not EXTRACT(host).top_domain_under_public_suffix:
+    if not host or not is_block_domain(host):
         return None
     return host
 

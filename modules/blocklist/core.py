@@ -4,15 +4,37 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+import idna
 import pandas as pd
+import tldextract
 
 from conf.paths import BLOCK_DOWNHOME, BLOCK_RESOURCE_HOME
 from libs.logger import logger
-from utils.domain_list import merge_domains, write_csv
+from utils.domain_list import is_dynamic_domain, merge_domains, write_csv
 
 
 FIELDS = ('ioc', 'category', 'organization')
 INLINE_COMMENT = re.compile(r'\s+#')
+# 只用公共后缀判断主域，不能把 a.ddns.net 误当作短主域。
+EXTRACT = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
+
+
+def is_block_domain(host):
+    """排除 DDNS 平台本身及主体不超过两个字符的主域，保留子域。"""
+    if is_dynamic_domain(host):
+        return False
+    parts = EXTRACT(host)
+    if not parts.domain or not parts.suffix:
+        return False
+    if parts.subdomain:
+        return True
+    label = parts.domain
+    if label.startswith('xn--'):
+        try:
+            label = idna.decode(label)
+        except idna.IDNAError:
+            return False
+    return len(label) > 2
 
 
 def iter_iocs(lines):

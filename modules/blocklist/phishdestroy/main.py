@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding:utf-8 -*-
 from libs.web.downloader import download
-from modules.blocklist.core import BlockManager, iter_iocs
+from modules.blocklist.core import BlockManager, is_block_domain, iter_iocs
 
 
 # https://phishdestroy.github.io/destroylist/scripts/
@@ -24,4 +24,5 @@ class PhishDestroyManager(BlockManager):
                 ioc = ioc.lower().removesuffix('.')
                 if '.' not in ioc or any(c.isspace() or c in '<>' for c in ioc):
                     raise ValueError(f'PhishDestroy 返回了非预期内容: {ioc[:80]!r}')
-                yield ioc, 'phish', 'phishdestroy'
+                if is_block_domain(ioc):
+                    yield ioc, 'phish', 'phishdestroy'

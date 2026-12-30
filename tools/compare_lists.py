@@ -33,7 +33,8 @@ def canonical_host(host):
 
 
 def union_tags(values):
-    return ','.join(sorted({tag for value in values for tag in value.split(',') if tag}))
+    tags = {tag.strip().lower() for value in values for tag in value.split(',') if tag.strip()}
+    return ','.join(sorted(tags))
 
 
 def domain_extractor():
@@ -77,6 +78,11 @@ def compare(whitelist, blocklist, output_dir):
         block_category=('block_category', union_tags),
         block_organization=('block_organization', union_tags),
     )
+    # 多个主机归并后，某一主机的组织可能是另一主机的类别。明细保持原始值。
+    summary['block_organization'] = [
+        ','.join(tag for tag in org.split(',') if tag not in categories)
+        for org, categories in zip(summary['block_organization'], summary['block_category'].str.split(','))
+    ]
     # 共享托管平台的子域名命中，不等于黑名单直接列出了整个可注册域名。
     direct = detail['block_ioc'].map(canonical_host) == detail['ioc']
     summary['block_root_match'] = summary['ioc'].isin(detail.loc[direct, 'ioc'])

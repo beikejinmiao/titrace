@@ -64,6 +64,17 @@ class CompareListsTests(unittest.TestCase):
         self.assertEqual(pd.read_csv(report).ioc.tolist(), ['company.ddns.net', 'ed.cc'])
         self.assertEqual(pd.read_csv(details).block_ioc.tolist(), ['www.company.ddns.net', 'xyz.ed.cc'])
 
+    def test_deduplicate_across_hosts_only_in_summary(self):
+        pd.DataFrame([
+            ('www.other.org', 'generic', 'Miner, miner,Pripyat'),
+            ('cdn.other.org', 'miner', 'pripyat'),
+        ], columns=compare_lists.BLOCK_FIELDS).to_csv(self.black, index=False)
+        report, details = compare_lists.compare(self.white, self.black, self.out)
+        row = pd.read_csv(report).iloc[0]
+        self.assertEqual(row.block_category, 'generic,miner')
+        self.assertEqual(row.block_organization, 'pripyat')
+        self.assertCountEqual(pd.read_csv(details).block_organization, ['Miner, miner,Pripyat', 'pripyat'])
+
     def test_root_match(self):
         pd.DataFrame([('OTHER.ORG.', 'generic', '')], columns=compare_lists.BLOCK_FIELDS).to_csv(
             self.black, index=False)

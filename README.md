@@ -117,6 +117,8 @@ example.org,"android,apt,phish","apt30,besyria,phishdestroy"
  - [**DomCop**](https://www.domcop.com/top-10-million-websites) 仅取[原始排名表](https://openpagerank.keywordseverywhere.com/downloads/top10milliondomains.csv.zip)前 50 万条，再按可注册域名过滤、去重。
  - [**BuiltWith**](https://builtwith.com/top-1m)     
     https://builtwith.com/dl/builtwith-top1m.zip
+ - [**NetAPI**](https://netapi.com/top-1-mln-websites/)     
+    https://netapi.com/netapi_top1mln.csv
 
 ### [govcn](modules/whitelist/govcn/)
 以可信网站([四川省政府](https://www.sc.gov.cn/))为起始页

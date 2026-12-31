@@ -9,4 +9,4 @@ __info__ = 'domcop'
 
 def fetch(outdir=None):
     # 按原始排名截取，域名过滤和去重后不向后补位。
-    return crawl(__url__, outdir=outdir or __info__, names=None, top=500_000)
+    return crawl(__url__, outdir=outdir or __info__, names=None, top=500000)

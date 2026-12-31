@@ -8,5 +8,5 @@ __info__ = 'tranco'
 
 
 def fetch(outdir=None):
-    # 并未过滤恶意域名,暂时取Top50w
-    return crawl(__url__, outdir=__info__ if not outdir else outdir, top=500000)
+    # 恶意域名占比较高,暂时取Top10w
+    return crawl(__url__, outdir=__info__ if not outdir else outdir, top=100000)
